@@ -33,9 +33,11 @@ from gentool import (  # noqa: E402
     fsutil,
     ini_keys,
     ini_sanitizer,
+    is6_cab,
     manifest,
     packager,
     pe_patcher,
+    scanner,
     sxs,
 )
 from gentool._win32 import IS_WINDOWS as WIN32_FLAG  # noqa: E402
@@ -570,6 +572,126 @@ class StaleVolumeTests(unittest.TestCase):
             other.write_bytes(b"keep")
             packager._clean_volumes(out)
             self.assertTrue(other.exists())
+
+
+class ScanReportTests(unittest.TestCase):
+    """E9, E17 and E18: unreadable files are reported, exit codes are meaningful,
+    and the JSON shape is pinned by a published schema."""
+
+    def _truncated_pe32(self, path):
+        """Classifies as PE32 but is too short to parse, so it must land in unparsed."""
+        import struct as _struct
+
+        buf = bytearray(0x60)
+        buf[0:2] = b"MZ"
+        _struct.pack_into("<I", buf, 0x3C, 0x40)
+        buf[0x40:0x44] = b"PE\x00\x00"
+        _struct.pack_into("<H", buf, 0x44, 0x014C)
+        _struct.pack_into("<H", buf, 0x46, 1)
+        _struct.pack_into("<H", buf, 0x54, 224)
+        _struct.pack_into("<H", buf, 0x56, 0x0102)
+        path.write_bytes(bytes(buf))
+        return path
+
+    def test_unreadable_binary_is_reported_not_swallowed(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            self._truncated_pe32(root / "truncated.dll")
+            report = scanner.scan_directory(root)
+            self.assertEqual(len(report["unparsed"]), 1)
+            self.assertEqual(report["unparsed"][0]["file"], "truncated.dll")
+            self.assertIn("Truncated", report["unparsed"][0]["error"])
+            # and it counts as a finding, because we cannot say it is safe
+            self.assertGreater(scanner.count_findings(report), 0)
+
+    def test_report_carries_a_schema_version(self):
+        with tempfile.TemporaryDirectory() as td:
+            report = scanner.scan_directory(pathlib.Path(td))
+            self.assertEqual(report["schema_version"], scanner.SCAN_REPORT_SCHEMA_VERSION)
+
+    def test_report_matches_the_published_schema(self):
+        try:
+            import jsonschema
+        except ImportError:  # pragma: no cover
+            self.skipTest("jsonschema not installed")
+        schema = json.loads((ROOT / "schemas" / "scan_report.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            self._truncated_pe32(root / "truncated.dll")
+            (root / "app.ini").write_text("Left=64000\n", encoding="ascii")
+            report = scanner.scan_directory(root)
+        jsonschema.validate(report, schema)
+
+    def test_strict_exits_one_and_default_exits_zero(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            self._truncated_pe32(root / "truncated.dll")
+            strict = _run_cli("scan", str(root), "--strict")
+            self.assertEqual(strict.returncode, 1, strict.stdout + strict.stderr)
+            self.assertIn("Files that could not be read: 1", strict.stdout)
+            lenient = _run_cli("scan", str(root))
+            self.assertEqual(lenient.returncode, 0, lenient.stdout + lenient.stderr)
+
+    def test_scan_of_a_missing_directory_exits_two(self):
+        res = _run_cli("scan", "/definitely/not/here")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("error:", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+
+
+class Is6HeaderBoundsTests(unittest.TestCase):
+    """E10: a malformed data1.hdr must raise ValueError, not struct.error."""
+
+    def _header(self, root, **kw):
+        import struct as _struct
+
+        buf = bytearray(0x220)
+        buf[0:4] = b"ISc("
+        _struct.pack_into("<I", buf, 0x0C, 0x100)
+        vals = [0] * 20
+        vals[3] = kw.get("ft_rel", 0)
+        vals[7] = kw.get("dirs", 0)
+        vals[9] = kw.get("dirsize", 0)
+        vals[10] = kw.get("files", 0)
+        _struct.pack_into("<20I", buf, 0x100, *vals)
+        (root / "data1.hdr").write_bytes(bytes(buf))
+        return root
+
+    def test_absurd_counts_are_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._header(pathlib.Path(td), dirs=5000, files=999999)
+            with self.assertRaises(ValueError) as ctx:
+                is6_cab.parse_is6_header(root)
+            self.assertIn("plausible", str(ctx.exception))
+
+    def test_directory_table_past_eof_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._header(pathlib.Path(td), ft_rel=0x2000, dirs=3)
+            with self.assertRaises(ValueError) as ctx:
+                is6_cab.parse_is6_header(root)
+            self.assertIn("truncated", str(ctx.exception))
+
+    def test_file_table_past_eof_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._header(pathlib.Path(td), dirs=1, dirsize=0, files=10000)
+            with self.assertRaises(ValueError) as ctx:
+                is6_cab.parse_is6_header(root)
+            self.assertIn("truncated", str(ctx.exception))
+
+    def test_never_raises_struct_error(self):
+        import struct as _struct
+
+        with tempfile.TemporaryDirectory() as td:
+            for kw in ({"dirs": 5000}, {"ft_rel": 0x2000, "dirs": 3},
+                       {"files": 10000}, {"ft_rel": 0xFFFF, "dirs": 1}):
+                with self.subTest(**kw):
+                    root = self._header(pathlib.Path(td), **kw)
+                    try:
+                        is6_cab.parse_is6_header(root)
+                    except ValueError:
+                        pass
+                    except _struct.error as exc:
+                        self.fail(f"struct.error leaked: {exc}")
 
 
 if __name__ == "__main__":

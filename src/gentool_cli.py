@@ -27,7 +27,13 @@ from gentool.packager import build_installer, build_patcher
 from gentool.pe_patcher import apply_patch_spec, restore_backup
 from gentool.profile_runner import apply_profile
 from gentool.recipes import apply_recipe, load_recipe, match_recipe, scan_hub
-from gentool.scanner import inspect_pe_metadata, scan_directory, scan_to_markdown, scan_to_sarif
+from gentool.scanner import (
+    count_findings,
+    inspect_pe_metadata,
+    scan_directory,
+    scan_to_markdown,
+    scan_to_sarif,
+)
 from gentool.shim_builder import build_wincompat32_dll
 from gentool.shim_telemetry import summarize as summarize_shim_log
 from gentool.shortcut import create_shim_shortcut
@@ -60,6 +66,11 @@ def main() -> int:
         help="Output format (sarif emits SARIF v2.1.0 for GitHub Code Scanning)",
     )
     p_scan.add_argument("--json", action="store_true", help="Alias for --format json")
+    p_scan.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit 1 when the scan finds anything, including files it could not read",
+    )
 
     p_pe = sub.add_parser("inspect-pe", help="Inspect PE32/PE64 flags, ASLR, and imports")
     p_pe.add_argument("file", type=pathlib.Path)
@@ -239,7 +250,11 @@ def main() -> int:
 
     if args.cmd == "scan":
         fmt = args.format or ("json" if args.json else "text")
-        res = scan_directory(args.target, offscreen_threshold=args.threshold)
+        try:
+            res = scan_directory(args.target, offscreen_threshold=args.threshold)
+        except (OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
         if fmt == "json":
             print(json.dumps(res, indent=2))
         elif fmt == "sarif":
@@ -255,6 +270,11 @@ def main() -> int:
             print(f"InstallShield ISc( CABs: {len(res['installshield_cabs'])}")
             print(f"ReadOnly binaries: {len(res['readonly_binaries'])}")
             print(f"Offscreen INI keys: {len(res['offscreen_ini_keys'])}")
+            print(f"Files that could not be read: {len(res['unparsed'])}")
+            for item in res["unparsed"]:
+                print(f"  ! {item['file']}: {item['error']}")
+        if args.strict and count_findings(res):
+            return 1
         return 0
 
     if args.cmd == "inspect-pe":

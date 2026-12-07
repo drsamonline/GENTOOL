@@ -232,7 +232,7 @@ main_exe, source_dir, version. Expected at least: app_name, default_dir,
 main_exe, source_dir, version.
 ```
 
-### B6. `scanner` parses every PE32 binary twice
+### B6. `scanner` parses every PE32 binary twice — **FIXED in Batch 1.5**
 
 In `scan_directory()`, a PE32 file is passed to `inspect_pe_metadata()` once for
 the MFC check and again for the `pe_binaries` record. Each call re-reads the
@@ -241,9 +241,10 @@ whole file and re-walks sections, imports and the resource tree.
 **Impact.** Roughly double the scan time on MFC-heavy legacy apps, which are
 exactly the target case.
 
-**Fix.** Parse once, reuse the result.
+**Fix (applied).** One `inspect_pe_metadata()` call per binary, reused for the
+MFC check and the `pe_binaries` record.
 
-### B7. Silent `except Exception: pass` hides corrupt binaries
+### B7. Silent `except Exception: pass` hides corrupt binaries — **FIXED in Batch 1.5**
 
 Ten broad handlers, nine of them silent. In `scanner.py` a PE that fails to
 parse simply vanishes from the report:
@@ -259,8 +260,10 @@ except Exception:
 could not read. Absence of evidence is presented as evidence of absence — the
 worst failure mode for a diagnostic tool.
 
-**Fix.** Collect failures into `report["unparsed"]` with the file and the error
-string, surface the count in text output, and exit non-zero under `--strict`.
+**Fix (applied).** Failures go into `report["unparsed"]` with the file and the
+exception, the text and Markdown outputs print the count (with a warning that a
+clean result does not cover them), and `--strict` exits 1 when anything was
+found or could not be read. The scan also parses each PE once instead of twice.
 
 ---
 
@@ -286,14 +289,15 @@ program.
 **Fix.** Read 64 bytes, take `e_lfanew`, then `seek` and read the COFF header at
 that offset.
 
-### C3. Leaked file handles
+### C3. Leaked file handles — **FIXED in Batch 1.5**
 
 `scanner.py` and `is6_cab.py` both do `p.open("rb").read(4)` and drop the handle
 (`ResourceWarning: unclosed file`). On Windows an open handle blocks deletion
 and directory rename, which matters because these tools operate inside the
 directory being remediated.
 
-**Fix.** `with path.open("rb") as fh: head = fh.read(4)`.
+**Fix (applied).** `with ... as` in both places; the `data1.cab` probe is closed
+before the embedded-header path is taken.
 
 ### C4. `packager` leaves stale volume files — **FIXED in Batch 1.4**
 
@@ -315,15 +319,19 @@ truncated binary.
 **Fix.** Write to `path.with_suffix(path.suffix + ".gtmp")`, `fsync`, then
 `os.replace()`.
 
-### C6. `is6_cab` trusts the header's counts
+### C6. `is6_cab` trusts the header's counts — **FIXED in Batch 1.5**
 
 `parse_is6_header()` reads `dir_count` / `file_count` from the file and loops on
 them without bounds-checking against the buffer length. A truncated or hostile
 `data1.hdr` raises `struct.error` from deep inside the loop instead of a clear
 `ValueError("data1.hdr is truncated at …")`.
 
-**Fix.** Bounds-check `ft_off + i * 0x57 + 0x57 <= len(hdr)` per entry and raise
-a named error.
+**Fix (applied).** `_need()` bounds-checks the cabinet descriptor, the directory
+name table and the file descriptor table before any read, and an implausible
+`dir_count`/`file_count` is rejected. A malformed header now raises
+`ValueError: data1.hdr is truncated or malformed: the file descriptor table
+needs bytes [0x100:0xd4770] but the file is 0x220 bytes`. The leaked probe
+handle for `data1.cab` is closed too.
 
 ### C7. `signing` passes the certificate password on the command line
 

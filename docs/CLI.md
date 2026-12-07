@@ -386,6 +386,7 @@ Clamp offscreen coords & repair INI files
 | `--clamp-x` INT · default `40` | *(no help in source)* |
 | `--clamp-y` INT · default `80` | *(no help in source)* |
 | `--replace` REPLACE | OLD=NEW path rewrite |
+| `--key` NAME=x|y | Extra coordinate key to treat as horizontal (x) or vertical (y); repeatable |
 | `--no-backup` | *(no help in source)* |
 | `--dry-run` | *(no help in source)* |
 
@@ -407,6 +408,7 @@ Scan a legacy app directory for Win10/11 risks
 | `--threshold` INT · default `3200` | *(no help in source)* |
 | `--format` FORMAT | one of `text`, `json`, `sarif`, `md` — Output format (sarif emits SARIF v2.1.0 for GitHub Code Scanning) |
 | `--json` | Alias for --format json |
+| `--strict` | Exit 1 when the scan finds anything, including files it could not read |
 
 
 ### `shim-log`

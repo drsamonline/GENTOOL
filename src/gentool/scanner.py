@@ -314,6 +314,7 @@ def scan_directory(target_dir: pathlib.Path, offscreen_threshold: int = 3200) ->
         raise NotADirectoryError(f"Directory not found: {target_dir}")
 
     report: Dict[str, Any] = {
+        "schema_version": SCAN_REPORT_SCHEMA_VERSION,
         "target": str(target_dir.resolve()),
         "uac_program_files_risk": "program files" in str(target_dir.resolve()).lower(),
         "counts": {"PE32": 0, "PE64": 0, "NE16": 0, "DOS_MZ": 0, "drivers": 0, "installshield_cabs": 0},
@@ -324,6 +325,10 @@ def scan_directory(target_dir: pathlib.Path, offscreen_threshold: int = 3200) ->
         "mfc_consumers": [],
         "pe_binaries": [],
         "offscreen_ini_keys": [],
+        #: Files the scanner could not read. Absence of findings must never be
+        #: presented as evidence of safety, so an unreadable binary is reported
+        #: rather than skipped.
+        "unparsed": [],
     }
 
     for p in sorted(target_dir.rglob("*")):
@@ -353,16 +358,18 @@ def scan_directory(target_dir: pathlib.Path, offscreen_threshold: int = 3200) ->
                 report["win16_or_dos_binaries"].append({"file": rel, "type": kind})
             if not (p.stat().st_mode & 0o200):
                 report["readonly_binaries"].append(rel)
-            if kind == "PE32":
-                try:
-                    meta = inspect_pe_metadata(p)
-                    if any(imp.lower().startswith("mfc") for imp in meta["imports"]):
-                        report["mfc_consumers"].append(rel)
-                except Exception:
-                    pass
             if kind in ("PE32", "PE64"):
+                # Parse once: this used to run inspect_pe_metadata() twice per
+                # PE32 file, reading and walking the whole binary each time.
                 try:
                     meta = inspect_pe_metadata(p)
+                except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+                    report["unparsed"].append({"file": rel, "error": f"{type(exc).__name__}: {exc}"})
+                else:
+                    if kind == "PE32" and any(
+                        imp.lower().startswith("mfc") for imp in meta["imports"]
+                    ):
+                        report["mfc_consumers"].append(rel)
                     report["pe_binaries"].append(
                         {
                             "file": rel,
@@ -375,8 +382,6 @@ def scan_directory(target_dir: pathlib.Path, offscreen_threshold: int = 3200) ->
                             "dialogs": meta["dialogs"],
                         }
                     )
-                except Exception:
-                    pass
 
         elif p.suffix.lower() == ".ini":
             try:
@@ -389,11 +394,13 @@ def scan_directory(target_dir: pathlib.Path, offscreen_threshold: int = 3200) ->
                             report["offscreen_ini_keys"].append(
                                 {"file": rel, "line": idx, "key": m.group(1), "value": val}
                             )
-            except OSError:
-                pass
+            except OSError as exc:
+                report["unparsed"].append({"file": rel, "error": f"{type(exc).__name__}: {exc}"})
 
     return report
 
+
+SCAN_REPORT_SCHEMA_VERSION = "1.0"
 
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 SARIF_VERSION = "2.1.0"
@@ -552,7 +559,12 @@ def scan_to_markdown(report: Dict[str, Any]) -> str:
     lines.append(f"| InstallShield 6 CAB sets | {len(report.get('installshield_cabs', []))} |")
     lines.append(f"| Off-screen INI keys | {len(report.get('offscreen_ini_keys', []))} |")
     lines.append(f"| Read-only binaries | {len(report.get('readonly_binaries', []))} |")
+    lines.append(f"| Files that could not be read | {len(report.get('unparsed', []))} |")
     lines.append("")
+    if report.get("unparsed"):
+        lines.append("> Files listed under **Unreadable** were not analysed. A clean result "
+                     "below does not cover them.")
+        lines.append("")
     lines.append(f"UAC Program Files risk: **{'yes' if report.get('uac_program_files_risk') else 'no'}**")
     lines.append("")
 
@@ -591,3 +603,23 @@ def scan_to_markdown(report: Dict[str, Any]) -> str:
     section("InstallShield 6 CAB sets", [f"- `{i}`" for i in report.get("installshield_cabs", [])])
     section("Read-only binaries", [f"- `{i}`" for i in report.get("readonly_binaries", [])])
     return "\n".join(lines).rstrip() + "\n"
+
+
+def count_findings(report: Dict[str, Any]) -> int:
+    """Total problems a scan found, including files it could not read.
+
+    A file that could not be parsed is counted as a finding: the tool cannot say
+    it is safe, and reporting zero would be a false negative.
+    """
+    return (
+        len(report.get("win16_or_dos_binaries") or [])
+        + len(report.get("kernel_drivers") or [])
+        + len(report.get("installshield_cabs") or [])
+        + len(report.get("readonly_binaries") or [])
+        + len(report.get("offscreen_ini_keys") or [])
+        + len(report.get("unparsed") or [])
+        + sum(
+            len(binary.get("risk_imports") or []) + len(binary.get("dialogs") or [])
+            for binary in report.get("pe_binaries") or []
+        )
+    )

@@ -25,6 +25,19 @@ class CabEntry:
     md5_hex: str
 
 
+def _need(buf: bytes, off: int, size: int, what: str, path: pathlib.Path) -> None:
+    """Bounds-check a read before struct.unpack_from sees it.
+
+    A truncated or hostile data1.hdr used to surface as ``struct.error`` from
+    inside the parse loop, which says nothing about which field was short.
+    """
+    if off < 0 or size < 0 or off + size > len(buf):
+        raise ValueError(
+            f"{path.name} is truncated or malformed: {what} needs bytes "
+            f"[{off:#x}:{off + size:#x}] but the file is {len(buf):#x} bytes"
+        )
+
+
 def _read_cstr(buf: bytes, off: int) -> str:
     end = buf.find(b"\x00", off)
     return buf[off:end].decode("latin-1") if end != -1 else ""
@@ -35,8 +48,13 @@ def parse_is6_header(disk1_dir: pathlib.Path) -> List[CabEntry]:
     hdr_path = disk1_dir / "data1.hdr"
     if not hdr_path.is_file():
         cab1 = disk1_dir / "data1.cab"
-        if cab1.is_file() and cab1.open("rb").read(4) == b"ISc(":
-            hdr_path = cab1
+        if cab1.is_file():
+            with cab1.open("rb") as probe:
+                is_embedded = probe.read(4) == b"ISc("
+            if is_embedded:
+                hdr_path = cab1
+            else:
+                raise FileNotFoundError(f"Missing data1.hdr in {disk1_dir}")
         else:
             raise FileNotFoundError(f"Missing data1.hdr in {disk1_dir}")
 
@@ -45,9 +63,17 @@ def parse_is6_header(disk1_dir: pathlib.Path) -> List[CabEntry]:
         raise ValueError(f"Not a valid InstallShield ISc( header: {hdr_path}")
 
     cab_off = struct.unpack_from("<I", hdr, 0x0C)[0]
+    _need(hdr, cab_off, 20 * 4, "the ISc( cabinet descriptor", hdr_path)
     vals = struct.unpack_from("<20I", hdr, cab_off)
     ft_off = cab_off + vals[3]
     dir_count, dir_size, file_count = vals[7], vals[9], vals[10]
+    _need(hdr, ft_off, 0, "the file table", hdr_path)
+    if dir_count > 4096 or file_count > 200_000:
+        raise ValueError(
+            f"{hdr_path.name} declares {dir_count} directories and {file_count} files; "
+            "that is not a plausible InstallShield 6 header"
+        )
+    _need(hdr, ft_off, dir_count * 4, "the directory name table", hdr_path)
 
     dirs = [
         _read_cstr(hdr, ft_off + struct.unpack_from("<I", hdr, ft_off + i * 4)[0])
@@ -56,6 +82,7 @@ def parse_is6_header(disk1_dir: pathlib.Path) -> List[CabEntry]:
     base = ft_off + dir_size
 
     entries: List[CabEntry] = []
+    _need(hdr, base, file_count * 0x57, "the file descriptor table", hdr_path)
     for i in range(file_count):
         off = base + i * 0x57
         flags, exp_sz, comp_sz, data_off = struct.unpack_from("<HQQQ", hdr, off)

@@ -114,13 +114,19 @@ and exits 2; `find_csc()` reaches the SDK's `csc.dll` through `dotnet exec`;
 `test_stale_volumes_are_removed` proves the orphan spans are deleted and
 `test_other_installers_are_untouched` proves nothing else is.
 
-### Batch 1.5 — Honest diagnostics (E9, E10, E17, E18)
+### Batch 1.5 — Honest diagnostics (E9, E10, E17, E18) — **DONE**
 
 - `report["unparsed"]`, `--strict`, exit-code contract, JSON report schema.
 
 **Done when:** a directory containing one deliberately corrupted PE reports it
 under `unparsed` and exits non-zero under `--strict`; `scan --format json` output
 validates against `schemas/scan_report.json` in a test.
+
+**Met:** `test_unreadable_binary_is_reported_not_swallowed` builds a PE32 that
+classifies correctly but cannot parse, and asserts it appears in `unparsed` with
+its error and counts as a finding; `test_report_matches_the_published_schema`
+validates real output with `jsonschema`; `test_strict_exits_one_and_default_
+exits_zero` and `test_scan_of_a_missing_directory_exits_two` pin the contract.
 
 ---
 

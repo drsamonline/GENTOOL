@@ -7,6 +7,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
+- **Files the scanner cannot read are reported, not swallowed (B7).** Ten broad
+  handlers, nine silent, meant a PE that failed to parse simply vanished: the
+  scan reported zero risks for a directory containing a binary it could not
+  read. Failures now land in `report["unparsed"]` with the exception, the text
+  and Markdown outputs show the count, and `--strict` exits 1.
+- **A malformed `data1.hdr` raises ValueError, not struct.error (C6).** The
+  header's own directory and file counts were trusted, so a truncated or hostile
+  cabinet raised `struct.error` from inside the parse loop. Every table read is
+  now bounds-checked and implausible counts are rejected by name.
+- **Leaked file handles closed (C3).** The `data1.cab` probe in `is6_cab` and the
+  `data1.hdr` probe in `scanner` both dropped their handle.
+- **The scanner parses each PE once (B6).** It called `inspect_pe_metadata()`
+  twice per PE32 file, reading and walking the whole binary each time.
 - **Packaging no longer hardcodes one compiler (B3).** `CSC_X64` was a single
   path; `packager.find_csc()` now searches `GENTOOL_CSC`, `PATH`, the .NET
   Framework x64 and x86 compilers, Roslyn inside Visual Studio / Build Tools,
@@ -78,6 +91,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Added
+- **Exit-code contract (E17).** `scan` accepts `--strict`: exit `0` for a clean
+  scan, `1` when anything was found or could not be read, `2` for a usage or IO
+  error. Default behaviour is unchanged, so existing scripts keep working.
+- **`schemas/scan_report.json` (E18).** The JSON report shape is published and
+  carries `schema_version`; a test validates real output against the schema with
+  `jsonschema`.
 - **`--key NAME=x|y`** on `sanitize-ini`, so a project can add its own
   coordinate keys without editing the package.
 - **`IniKeyAllowListTests`** in `tests/test_pure.py`: eight suffix lookalikes

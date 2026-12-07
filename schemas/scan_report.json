@@ -1,0 +1,288 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://drsamonline.github.io/GENTOOL/schemas/scan_report.json",
+  "title": "gentool scan report",
+  "description": "Output of `gentool scan --format json`. The shape is stable within a schema_version; consumers should check schema_version before relying on any field.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "target",
+    "uac_program_files_risk",
+    "counts",
+    "win16_or_dos_binaries",
+    "kernel_drivers",
+    "installshield_cabs",
+    "readonly_binaries",
+    "mfc_consumers",
+    "pe_binaries",
+    "offscreen_ini_keys",
+    "unparsed"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "Version of this report shape.",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    },
+    "target": {
+      "type": "string",
+      "description": "Absolute path that was scanned."
+    },
+    "uac_program_files_risk": {
+      "type": "boolean",
+      "description": "True when the target sits under Program Files, where a non-elevated write will fail."
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "PE32",
+        "PE64",
+        "NE16",
+        "DOS_MZ",
+        "drivers",
+        "installshield_cabs"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "PE32": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "PE64": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "NE16": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "DOS_MZ": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "drivers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "installshield_cabs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "win16_or_dos_binaries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "type"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "kernel_drivers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "installshield_cabs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "readonly_binaries": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "mfc_consumers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "pe_binaries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "arch",
+          "is_dll",
+          "aslr_dynamic_base",
+          "nx_compat",
+          "has_reloc",
+          "risk_imports",
+          "dialogs"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "arch": {
+            "enum": [
+              "x86",
+              "x64"
+            ]
+          },
+          "is_dll": {
+            "type": "boolean"
+          },
+          "aslr_dynamic_base": {
+            "type": "boolean"
+          },
+          "nx_compat": {
+            "type": "boolean"
+          },
+          "has_reloc": {
+            "type": "boolean"
+          },
+          "risk_imports": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dialogs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "title",
+                "style",
+                "popup",
+                "setfont",
+                "findings"
+              ],
+              "additionalProperties": true,
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "class": {
+                  "type": "string"
+                },
+                "menu": {
+                  "type": "string"
+                },
+                "style": {
+                  "type": "string"
+                },
+                "ex_style": {
+                  "type": "string"
+                },
+                "help_id": {
+                  "type": "integer"
+                },
+                "items": {
+                  "type": "integer"
+                },
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                },
+                "cx": {
+                  "type": "integer"
+                },
+                "cy": {
+                  "type": "integer"
+                },
+                "dialogex": {
+                  "type": "boolean"
+                },
+                "popup": {
+                  "type": "boolean"
+                },
+                "setfont": {
+                  "type": "boolean"
+                },
+                "pointsize": {
+                  "type": "integer"
+                },
+                "typeface": {
+                  "type": "string"
+                },
+                "resource": {
+                  "type": "string"
+                },
+                "language": {
+                  "type": "string"
+                },
+                "findings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "offscreen_ini_keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "line",
+          "key",
+          "value"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "unparsed": {
+      "type": "array",
+      "description": "Files the scanner could not read. A report with entries here does not cover them, so a low finding count is not a clean bill of health.",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "error"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -18,15 +18,26 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Version | 1.4.0 |
 | Phases 1–4 (ROADMAP.md) | Delivered |
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
-| Total audit findings | 34 |
+| Total audit findings | 35 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **1.5 — honest diagnostics (E9, E10, E17, E18)** |
+| Next batch | **Phase 2.1 — performance (E13, E14, E15)** |
 
 ## The blocking defects, in one line each
 
 1. ~~**The CLI cannot start on any non-Windows platform.**~~ **Fixed in Batch 1.1.**
 2. ~~**`patch-pe` is not atomic.**~~ **Fixed in Batch 1.2.**
 3. ~~**The SHA-256 patch guard is dead code.**~~ **Fixed in Batch 1.2.**
+
+## Batch 1.5 — honest diagnostics (done)
+
+| Item | State |
+|---|---|
+| E9 — `unparsed` reporting + single parse | done |
+| E10 — IS6 header bounds checks | done |
+| E17 — `--strict` and the exit-code contract | done, 0 / 1 / 2 |
+| E18 — published report schema + `schema_version` | done, `schemas/scan_report.json` |
+| Phase 1 | **complete — every P0 item closed** |
+| Linux suite | **77 passed, 18 skipped** |
 
 ## Batch 1.4 — packaging robustness (done)
 
@@ -66,7 +77,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | E1 — lazy Windows bindings | done, `src/gentool/_win32.py` |
 | E11 — cross-platform test split | done, `tests/test_pure.py`, 16 skips on non-Windows |
 | E12 — CI lint + test-pure jobs | done, 3 jobs total |
-| Linux suite | **39** (1.1) → **50** (1.2) → **57** (1.3) → **69 passed, 17 skipped** (1.4) |
+| Linux suite | **39** (1.1) → **50** (1.2) → **57** (1.3) → **69** (1.4) → **77 passed, 18 skipped** (1.5) |
 | `ruff check src tools tests` | clean |
 | New findings while fixing | C14 (POSIX path semantics), C15 (GUID width) |
 
