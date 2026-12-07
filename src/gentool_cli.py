@@ -70,6 +70,13 @@ def main() -> int:
     p_ini.add_argument("--clamp-x", type=int, default=40)
     p_ini.add_argument("--clamp-y", type=int, default=80)
     p_ini.add_argument("--replace", action="append", default=[], help="OLD=NEW path rewrite")
+    p_ini.add_argument(
+        "--key",
+        action="append",
+        default=[],
+        metavar="NAME=x|y",
+        help="Extra coordinate key to treat as horizontal (x) or vertical (y); repeatable",
+    )
     p_ini.add_argument("--no-backup", action="store_true")
     p_ini.add_argument("--dry-run", action="store_true")
 
@@ -261,12 +268,21 @@ def main() -> int:
                 parser.error("--replace must be OLD=NEW")
             a, b = item.split("=", 1)
             reps.append((a, b))
+        extra = {}
+        for item in args.key:
+            if "=" not in item:
+                parser.error("--key must be NAME=x or NAME=y")
+            name, axis = item.split("=", 1)
+            if axis.strip().lower() not in ("x", "y"):
+                parser.error("--key axis must be x or y")
+            extra[name.strip()] = axis.strip().lower()
         res = sanitize_ini_file(
             args.ini_file,
             threshold=args.threshold,
             clamp_x=args.clamp_x,
             clamp_y=args.clamp_y,
             path_replacements=reps or None,
+            extra_keys=extra or None,
             backup=not args.no_backup,
             dry_run=args.dry_run,
         )

@@ -1,14 +1,10 @@
 """Static compatibility scanner for legacy Windows software directories."""
 
 import pathlib
-import re
 import struct
 from typing import Any, Dict, List
 
-OFFSCREEN_KEY_RE = re.compile(
-    r"^([A-Za-z0-9_.\-]*(?:Hor|Vert|Left|Top|PosX|PosY|X|Y))\s*=\s*(-?\d+)\s*$",
-    re.IGNORECASE,
-)
+from .ini_keys import COORD_RE as OFFSCREEN_KEY_RE
 
 
 def classify_executable(path: pathlib.Path) -> str:

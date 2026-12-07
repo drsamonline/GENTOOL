@@ -137,7 +137,7 @@ unaffected — only hand-written unlocked specs are now refused.
 
 ## S2 — Major
 
-### B1. `sanitize-ini` rewrites unrelated INI keys
+### B1. `sanitize-ini` rewrites unrelated INI keys — **FIXED in Batch 1.3**
 
 The coordinate regex accepts **any key ending in `x` or `y`**:
 
@@ -162,11 +162,13 @@ Any legacy app with `Delay=5000` (milliseconds) in its INI gets its timing
 silently rewritten to 80. The same regex is **duplicated** in `scanner.py` and
 `ini_sanitizer.py`, so the fix has to be made twice or it drifts.
 
-**Fix.** Match whole known key names, not suffixes — an explicit allow-list
-(`WindowLeft`, `WindowTop`, `MainX`, `PosX`, …) plus a configurable extra list,
-and share one compiled pattern from a single module.
+**Fix (applied).** New `src/gentool/ini_keys.py` holds a closed list of whole key
+names with an axis for each, and one compiled pattern shared by the scanner and
+the sanitiser — so the two can no longer drift. `--key NAME=x|y` extends the list
+per project. Guarded by `IniKeyAllowListTests`, which asserts that all eight
+lookalikes above are left untouched.
 
-### B2. `sanitize-ini` strips every blank line by default
+### B2. `sanitize-ini` strips every blank line by default — **FIXED in Batch 1.3**
 
 `strip_blank_lines: bool = True` is the default and it runs before any other
 logic, so a file with nothing wrong with it still reports as changed:
@@ -180,7 +182,8 @@ $ sanitize_ini_file(p, dry_run=True)["changes"]
 useless as a signal, and reflowing a third party's INI for no reason is a
 change the user did not ask for.
 
-**Fix.** Default to `False`; make it an explicit opt-in flag.
+**Fix (applied).** `strip_blank_lines` defaults to `False`; a file with nothing
+to fix now reports `changed: false`, asserted by `test_clean_file_reports_no_change`.
 
 ### B3. `packager` hardcodes one `csc.exe` path
 

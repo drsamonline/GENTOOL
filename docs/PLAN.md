@@ -85,7 +85,7 @@ mismatch on the second; `test_missing_hashes_are_rejected` and
 `test_dry_run_writes_nothing` and `test_already_patched_is_skipped` cover the
 other paths. 50 tests pass on Linux.
 
-### Batch 1.3 — INI correctness (E4, E37-lite)
+### Batch 1.3 — INI correctness (E4, E37-lite) — **DONE**
 
 - `ini_keys.py` with one allow-list pattern, shared by scanner and sanitiser.
 - `strip_blank_lines` defaults to `False`.
@@ -93,6 +93,11 @@ other paths. 50 tests pass on Linux.
 **Done when:** `Key=5000`, `Box=5000`, `SizeX=5000`, `MaxY=5000`, `Index=5000`,
 `Delay=5000` are all left untouched by `sanitize-ini`, and a file with no
 coordinate problems reports `changed: false`.
+
+**Met:** `test_suffix_lookalikes_do_not_match` covers eight lookalikes;
+`test_sanitizer_leaves_lookalikes_alone` runs the real sanitiser over a file
+containing four of them and asserts only the two genuine coordinates change;
+`test_clean_file_reports_no_change` asserts `changed: false`.
 
 ### Batch 1.4 — Packaging robustness (E5, E6, E7, E16)
 

@@ -220,8 +220,11 @@ class GentoolCoreTests(unittest.TestCase):
     def test_01_ini_sanitizer_clamps_and_backs_up(self):
         with tempfile.TemporaryDirectory() as td:
             ini = pathlib.Path(td) / "legacy.ini"
+            # PosX rather than a synthetic "NegX": only known coordinate keys are
+            # rewritten now (audit E4). Delay must survive untouched.
             ini.write_text(
-                "[Window]\nLeft=10000\nTop=65400\nNegX=-5000\nPath=C:\\OldRoot\\Data\nValidY=120\n",
+                "[Window]\nLeft=10000\nTop=65400\nPosX=-5000\nDelay=5000\n"
+                "Path=C:\\OldRoot\\Data\nValidY=120\n",
                 encoding="ascii",
             )
             os.chmod(ini, stat.S_IREAD)
@@ -238,7 +241,8 @@ class GentoolCoreTests(unittest.TestCase):
             updated = ini.read_text(encoding="ascii")
             self.assertIn("Left=40", updated)
             self.assertIn("Top=80", updated)
-            self.assertIn("NegX=40", updated)
+            self.assertIn("PosX=40", updated)
+            self.assertIn("Delay=5000", updated)  # not a coordinate key
             self.assertIn("Path=C:\\NewRoot\\Data", updated)
             self.assertIn("ValidY=120", updated)
 

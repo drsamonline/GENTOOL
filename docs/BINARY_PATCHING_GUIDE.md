@@ -23,6 +23,22 @@ python src\gentool_cli.py sanitize-ini C:\LegacyApp\app.ini --dry-run
 python src\gentool_cli.py sanitize-ini C:\LegacyApp\app.ini --clamp-x 40 --clamp-y 80 --replace C:\OldPath=C:\LegacyApp
 ```
 
+### Only known coordinate keys are touched
+
+The sanitiser rewrites a closed list of whole key names (`Left`, `Top`,
+`WindowLeft`, `PosX`, `MainY`, `Hor`, `Vert`, …), never a key that merely ends in
+`x` or `y`. `Delay=5000`, `Key`, `Box`, `SizeX`, `MaxY` and `Index` are left
+exactly as they are.
+
+Add project-specific names with `--key`, which takes `NAME=x` or `NAME=y`:
+
+```powershell
+python src\gentool_cli.py sanitize-ini C:\LegacyApp\app.ini --key PanoramaX=x --key PanoramaY=y
+```
+
+Blank lines are preserved by default; only the keys that actually change are
+rewritten.
+
 ## 3. Declarative Binary Patch Specs (`pe_patcher.py`)
 
 Patch exact file offsets safely with hash verification, `ReadOnly` attribute clearing, and `.reloc` entry zeroing (see [sample_pe_patch_spec.json](../examples/sample_pe_patch_spec.json)):

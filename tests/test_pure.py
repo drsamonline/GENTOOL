@@ -28,7 +28,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 import gentool  # noqa: E402
-from gentool import fsutil, manifest, pe_patcher, sxs  # noqa: E402
+from gentool import fsutil, ini_keys, ini_sanitizer, manifest, pe_patcher, sxs  # noqa: E402
 from gentool._win32 import IS_WINDOWS as WIN32_FLAG  # noqa: E402
 from gentool._win32 import PORTABLE_COMMANDS, LazyDLL, require_windows  # noqa: E402
 from gentool.shortcut import GUID  # noqa: E402
@@ -365,6 +365,71 @@ class AtomicWriteTests(unittest.TestCase):
             os.chmod(target, 0o640)
             fsutil.atomic_write(target, b"new")
             self.assertEqual(target.stat().st_mode & 0o777, 0o640)
+
+
+class IniKeyAllowListTests(unittest.TestCase):
+    """E4: only known coordinate keys may be rewritten.
+
+    The old rule matched any key ending in x or y, so Delay=5000 became Delay=80.
+    """
+
+    NOT_COORDINATES = ("Key", "Box", "SizeX", "MaxY", "Index", "Delay", "Offset", "Moniker")
+    COORDINATES = {
+        "Left": "x", "WindowLeft": "x", "PosX": "x", "X": "x", "hor": "x",
+        "Top": "y", "MainY": "y", "PosY": "y", "Y": "y", "vert": "y",
+    }
+
+    def test_suffix_lookalikes_do_not_match(self):
+        for key in self.NOT_COORDINATES:
+            with self.subTest(key=key):
+                self.assertIsNone(ini_keys.COORD_RE.match(f"{key}=5000"))
+                self.assertIsNone(ini_keys.axis_for(key))
+
+    def test_known_keys_match_with_the_right_axis(self):
+        for key, axis in self.COORDINATES.items():
+            with self.subTest(key=key):
+                self.assertIsNotNone(ini_keys.COORD_RE.match(f"{key}=64000"))
+                self.assertEqual(ini_keys.axis_for(key), axis)
+
+    def test_matching_is_case_insensitive(self):
+        self.assertEqual(ini_keys.axis_for("WINDOWLEFT"), "x")
+        self.assertIsNotNone(ini_keys.COORD_RE.match("pOsY=-32000"))
+
+    def test_negative_values_match(self):
+        m = ini_keys.COORD_RE.match("Left=-5000")
+        self.assertIsNotNone(m)
+        self.assertEqual(m.group(2), "-5000")
+
+    def test_non_integer_values_do_not_match(self):
+        for line in ("Left=abc", "Left=1.5", "Left=", "Left = 64000 extra"):
+            with self.subTest(line=line):
+                self.assertIsNone(ini_keys.COORD_RE.match(line))
+
+    def test_sanitizer_leaves_lookalikes_alone(self):
+        with tempfile.TemporaryDirectory() as td:
+            ini = pathlib.Path(td) / "app.ini"
+            ini.write_text(
+                "[S]\nLeft=64000\nTop=-32000\nDelay=5000\nKey=7000\nBox=9999\n",
+                encoding="ascii",
+            )
+            result = ini_sanitizer.sanitize_ini_file(ini, backup=False)
+            self.assertEqual(result["change_count"], 2)
+            text = ini.read_text(encoding="ascii")
+            self.assertIn("Left=40", text)
+            self.assertIn("Top=80", text)
+            self.assertIn("Delay=5000", text)
+            self.assertIn("Key=7000", text)
+            self.assertIn("Box=9999", text)
+
+    def test_clean_file_reports_no_change(self):
+        """Blank lines must not be reported as a change (B2)."""
+        with tempfile.TemporaryDirectory() as td:
+            ini = pathlib.Path(td) / "app.ini"
+            ini.write_text("[S]\n\nLeft=10\n\nTop=20\n", encoding="ascii")
+            result = ini_sanitizer.sanitize_ini_file(ini, backup=False)
+            self.assertFalse(result["changed"])
+            self.assertEqual(result["change_count"], 0)
+            self.assertEqual(ini.read_text(encoding="ascii"), "[S]\n\nLeft=10\n\nTop=20\n")
 
 
 if __name__ == "__main__":

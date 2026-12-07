@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
+- **`sanitize-ini` no longer rewrites unrelated keys (B1).** The coordinate rule
+  matched any key ending in x or y, so `Delay=5000` (milliseconds) became
+  `Delay=80`, and `Key`, `Box`, `SizeX`, `MaxY` and `Index` were all exposed. New
+  `src/gentool/ini_keys.py` is a closed list of whole key names with an axis for
+  each, shared by the scanner and the sanitiser so the two cannot drift.
+  `--key NAME=x|y` extends the list for project-specific names.
+- **`sanitize-ini` no longer strips blank lines by default (B2).** A file with
+  nothing wrong reported `changed: true` for every blank line it removed, which
+  made the dry-run report useless as a signal.
 - **`patch-pe` is now atomic (A2).** It walked the spec file-by-file and wrote
   each target as it went, so a mismatch on the *n*-th file left files 1..*n*-1
   rewritten with no rollback — a half-patched application, the worst state for a
@@ -54,6 +63,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Added
+- **`--key NAME=x|y`** on `sanitize-ini`, so a project can add its own
+  coordinate keys without editing the package.
+- **`IniKeyAllowListTests`** in `tests/test_pure.py`: eight suffix lookalikes
+  must not match, ten real keys must, and a clean file must report no change.
 - **Portable patcher tests.** `AtomicPatchTests` and `AtomicWriteTests` in
   `tests/test_pure.py` pin all-or-nothing multi-file patching, the mandatory
   hashes, path-escape rejection, `already_patched` skipping, dry-run behaviour
