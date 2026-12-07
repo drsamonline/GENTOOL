@@ -1197,5 +1197,73 @@ class CliDocsTests(unittest.TestCase):
         self.assertIn("no help in source", text)
 
 
+class ManifestSettingsTests(unittest.TestCase):
+    """E36: the Windows 10 manifest settings, each in its own namespace."""
+
+    def _xml(self, **kwargs):
+        import xml.etree.ElementTree as ET
+
+        return ET.fromstring(manifest.build_manifest(r"C:\App\app.exe", **kwargs))
+
+    def _settings(self, root):
+        ns = "{urn:schemas-microsoft-com:asm.v3}"
+        node = root.find(f".//{ns}windowsSettings")
+        self.assertIsNotNone(node, "windowsSettings block missing")
+        return {child.tag.split("}")[-1]: (child.text, child.tag) for child in node}
+
+    def test_defaults_are_conservative(self):
+        settings = self._settings(self._xml())
+        self.assertIn("dpiAwareness", settings)
+        self.assertIn("longPathAware", settings)
+        # Both of these change process-wide behaviour, so they are opt-in.
+        self.assertNotIn("activeCodePage", settings)
+        self.assertNotIn("gdiScaling", settings)
+
+    def test_active_code_page_uses_the_2019_namespace(self):
+        settings = self._settings(self._xml(active_code_page=True))
+        self.assertIn("activeCodePage", settings)
+        value, tag = settings["activeCodePage"]
+        self.assertEqual(value, "UTF-8")
+        self.assertIn("SMI/2019/WindowsSettings", tag)
+
+    def test_gdi_scaling_uses_the_2017_namespace(self):
+        settings = self._settings(self._xml(gdi_scaling=True))
+        self.assertIn("gdiScaling", settings)
+        value, tag = settings["gdiScaling"]
+        self.assertEqual(value, "true")
+        self.assertIn("SMI/2017/WindowsSettings", tag)
+
+    def test_per_monitor_dpi_declares_both_forms(self):
+        settings = self._settings(self._xml(dpi="per-monitor"))
+        self.assertEqual(settings["dpiAware"][0], "true/pm")
+        self.assertEqual(settings["dpiAwareness"][0], "PerMonitorV2")
+        self.assertIn("SMI/2016/WindowsSettings", settings["dpiAwareness"][1])
+
+    def test_unknown_dpi_mode_is_rejected(self):
+        with self.assertRaises(ValueError):
+            manifest.build_manifest("app.exe", dpi="per-monitor-v9")
+
+    def test_cli_writes_both_settings(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            exe = root / "app.exe"
+            import struct as _struct
+
+            buf = bytearray(0x400)
+            buf[0:2] = b"MZ"
+            _struct.pack_into("<I", buf, 0x3C, 0x40)
+            buf[0x40:0x44] = b"PE\x00\x00"
+            _struct.pack_into("<H", buf, 0x44, 0x014C)
+            _struct.pack_into("<H", buf, 0x54, 224)
+            _struct.pack_into("<H", buf, 0x58, 0x10B)
+            exe.write_bytes(bytes(buf))
+
+            res = _run_cli("synthesize-manifest", str(exe), "--active-code-page", "--gdi-scaling")
+            self.assertEqual(res.returncode, 0, res.stderr)
+            written = (root / "app.exe.manifest").read_text(encoding="utf-8")
+        self.assertIn("activeCodePage", written)
+        self.assertIn("gdiScaling", written)
+
+
 if __name__ == "__main__":
     unittest.main()

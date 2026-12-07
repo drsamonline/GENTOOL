@@ -459,6 +459,8 @@ Write an external <app>.exe.manifest without touching the EXE
 | `--os` OS_LIST · default `7,8,8.1,10` | Comma-separated supportedOS entries from 7,8,8.1,10 |
 | `--ui-access` | *(no help in source)* |
 | `--no-long-paths` | *(no help in source)* |
+| `--active-code-page` | Declare activeCodePage=UTF-8 (Windows 10 1903+); fixes mojibake, may break ANSI assumptions |
+| `--gdi-scaling` | Declare gdiScaling=true (Windows 10 1607+) to let GDI scale a non-DPI-aware app |
 | `--spoof-win7` | Advertise only Windows 7 (6.1.7601) so GetVersionEx sees 6.1 |
 | `--force` | *(no help in source)* |
 | `--dry-run` | *(no help in source)* |

@@ -95,7 +95,7 @@ Full specification in [UI-DESIGN.md](UI-DESIGN.md). These are the build steps.
 
 | ID | Enhancement | Impact | Effort |
 |---|---|---|---|
-| **E36** | **Manifest writer additions.** `longPathAware`, `activeCodePage = UTF-8`, `gdiScaling = true`, and `dpiAwareness` per-monitor-v2 in `synthesize-manifest`. | Fixes three separate Windows 10/11 regressions that a legacy app hits today. | M |
+| **E36 — DONE** | **Manifest writer additions.** `longPathAware`, `activeCodePage = UTF-8`, `gdiScaling = true`, and `dpiAwareness` per-monitor-v2 in `synthesize-manifest`. | Fixes three separate Windows 10/11 regressions that a legacy app hits today. | M |
 | **E37** | **Section-aware INI editing.** Parse with sections, preserve comments, ordering and line endings; only rewrite the keys that changed. | Stop reformatting a vendor's INI to fix two numbers. | M |
 | **E38** | **Transaction journal.** Every mutation appends `{ts, verb, file, before_sha, after_sha, backup}` to `gentool.journal.jsonl`; `gentool undo --last` reverses it. | One undo for the whole session, not one restore per verb. | L |
 | **E39** | **Shim hook expansion.** `SetWindowPos` / `MoveWindow` clamp to the virtual screen; `GetSystemMetrics` version spoof; `RegQueryValueEx` version lie as an alternative to the manifest spoof. | Covers regressions the current `EnableWindow` hook cannot. | L |

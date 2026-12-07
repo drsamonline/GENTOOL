@@ -176,6 +176,16 @@ def main() -> int:
                        help="Comma-separated supportedOS entries from 7,8,8.1,10")
     p_man.add_argument("--ui-access", action="store_true")
     p_man.add_argument("--no-long-paths", action="store_true")
+    p_man.add_argument(
+        "--active-code-page",
+        action="store_true",
+        help="Declare activeCodePage=UTF-8 (Windows 10 1903+); fixes mojibake, may break ANSI assumptions",
+    )
+    p_man.add_argument(
+        "--gdi-scaling",
+        action="store_true",
+        help="Declare gdiScaling=true (Windows 10 1607+) to let GDI scale a non-DPI-aware app",
+    )
     p_man.add_argument("--spoof-win7", action="store_true",
                        help="Advertise only Windows 7 (6.1.7601) so GetVersionEx sees 6.1")
     p_man.add_argument("--force", action="store_true")
@@ -505,6 +515,8 @@ def main() -> int:
                 supported_os=supported,
                 ui_access=args.ui_access,
                 long_path_aware=not args.no_long_paths,
+                active_code_page=args.active_code_page,
+                gdi_scaling=args.gdi_scaling,
                 spoof_win7=args.spoof_win7,
                 force=args.force,
                 dry_run=args.dry_run,

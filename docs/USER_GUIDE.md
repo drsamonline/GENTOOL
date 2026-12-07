@@ -127,6 +127,16 @@ the app starts, so `GetVersionEx` and DPI behaviour change without touching the
 EXE. `--spoof-win7` advertises only Windows 7 (6.1.7601) for apps that refuse to
 run on anything newer.
 
+Two further settings, both opt-in because each changes process-wide behaviour:
+
+| Flag | Writes | Use when |
+|---|---|---|
+| `--active-code-page` | `activeCodePage=UTF-8` | Text is mojibake on a non-Western system. May break an app that assumes the old ANSI page |
+| `--gdi-scaling` | `gdiScaling=true` | The app is blurry and cannot be made DPI-aware. Windows 10 1607+ |
+
+`--dpi per-monitor` (the default) writes both `dpiAware=true/pm` and
+`dpiAwareness=PerMonitorV2`, which is the correct pair for a Windows 10 app.
+
 For legacy ActiveX servers that need `regsvr32` and admin rights:
 
 ```powershell

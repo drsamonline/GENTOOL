@@ -149,6 +149,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Added
+- **Two more Windows 10 manifest settings (E36).** `synthesize-manifest` gained
+  `--active-code-page` (declares `activeCodePage=UTF-8` in the SMI/2019
+  namespace, which fixes mojibake in legacy apps on non-Western systems) and
+  `--gdi-scaling` (`gdiScaling=true`, SMI/2017, which lets GDI scale a
+  non-DPI-aware app that cannot be made aware).
+
+  Both are opt-in and off by default: each changes process-wide behaviour that a
+  legacy app may depend on. The existing `dpiAwareness=PerMonitorV2` and
+  `longPathAware` are unchanged.
 - **User-facing documentation (E51).**
   [INSTALLATION.md](docs/INSTALLATION.md), [USER_GUIDE.md](docs/USER_GUIDE.md),
   [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), [FAQ.md](docs/FAQ.md) and

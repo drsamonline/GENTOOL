@@ -50,6 +50,8 @@ def build_manifest(
     supported_os: tuple[str, ...] = ("7", "8", "8.1", "10"),
     ui_access: bool = False,
     long_path_aware: bool = True,
+    active_code_page: bool = False,
+    gdi_scaling: bool = False,
 ) -> str:
     """Return the manifest XML for ``executable`` (name is used for identity only)."""
     if level not in EXECUTION_LEVELS:
@@ -77,6 +79,21 @@ def build_manifest(
     if long_path_aware:
         settings.append(
             '      <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>'
+        )
+    # Both are opt-in: each changes process-wide behaviour that a legacy app may
+    # depend on, so they are never written without being asked for.
+    if active_code_page:
+        # Windows 10 1903+. Makes the ANSI code page UTF-8, which fixes mojibake
+        # in legacy apps on non-Western systems — and breaks any app that assumes
+        # the old ANSI page, hence the opt-in.
+        settings.append(
+            '      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>'
+        )
+    if gdi_scaling:
+        # Windows 10 1607+. Lets GDI scale a non-DPI-aware app's drawing to the
+        # display, which is the only option when the app cannot be made aware.
+        settings.append(
+            '      <gdiScaling xmlns="http://schemas.microsoft.com/SMI/2017/WindowsSettings">true</gdiScaling>'
         )
     windows_settings = ""
     if settings:
@@ -146,6 +163,8 @@ def synthesize_manifest(
     supported_os: tuple[str, ...] = ("7", "8", "8.1", "10"),
     ui_access: bool = False,
     long_path_aware: bool = True,
+    active_code_page: bool = False,
+    gdi_scaling: bool = False,
     spoof_win7: bool = False,
     force: bool = False,
     dry_run: bool = False,
@@ -174,6 +193,8 @@ def synthesize_manifest(
         supported_os=supported_os,
         ui_access=ui_access,
         long_path_aware=long_path_aware,
+        active_code_page=active_code_page,
+        gdi_scaling=gdi_scaling,
     )
 
     warnings = []

@@ -22,13 +22,21 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
 | Total audit findings | 36 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **E52 architecture diagram · E53 ADRs · E57 org health files** |
+| Next batch | **E37 section-aware INI · E40 wincompat.ini validation** |
 
 ## The blocking defects, in one line each
 
 1. ~~**The CLI cannot start on any non-Windows platform.**~~ **Fixed in Batch 1.1.**
 2. ~~**`patch-pe` is not atomic.**~~ **Fixed in Batch 1.2.**
 3. ~~**The SHA-256 patch guard is dead code.**~~ **Fixed in Batch 1.2.**
+
+## Phase 4 — diagnostics depth (in progress)
+
+| Item | State |
+|---|---|
+| E36 — `activeCodePage` + `gdiScaling` manifest settings | done, 6 tests |
+| E37 — section-aware INI editing | next |
+| E38 — transaction journal + undo · E39 shim hooks · E40–E43 | pending |
 
 ## Phase 6 — documentation tooling (in progress)
 
