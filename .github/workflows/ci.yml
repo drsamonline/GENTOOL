@@ -28,8 +28,10 @@ jobs:
       - name: Lint
         run: ruff check src tools tests
 
-      - name: Landing page mirror is current
-        run: python tools/sync_landing.py --check
+      - name: Generated docs are current
+        run: |
+          python tools/sync_landing.py --check
+          python tools/gen_cli_docs.py --check
 
   test-pure:
     # The platform-independent half of the suite. This job exists because the

@@ -149,6 +149,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Added
+- **`tools/gen_cli_docs.py` (E50).** `docs/CLI.md` was written by hand and could
+  disagree with the program. It is now generated from the argparse tree, a test
+  asserts it is current, and the CI lint job runs `--check`. 85 of the 106
+  arguments still have no `help=` text; those rows are marked rather than hidden,
+  and closing them is E68.
 - **A `gui-check` CI job.** The native Win32 GUI had no CI coverage whatsoever;
   it is now type-checked with `rustc --emit=metadata` on every push.
 - **SARIF that Code Scanning can act on (E19).** Every rule now carries

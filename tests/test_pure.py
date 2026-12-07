@@ -1155,5 +1155,38 @@ class PlatformMatrixTests(unittest.TestCase):
                 self.assertEqual(res.returncode, 0, res.stderr[:200])
 
 
+class CliDocsTests(unittest.TestCase):
+    """E50: docs/CLI.md is generated, so it can never disagree with the parser."""
+
+    def _generator(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        try:
+            import gen_cli_docs
+        finally:
+            sys.path.pop(0)
+        return gen_cli_docs
+
+    def test_cli_reference_is_current(self):
+        generator = self._generator()
+        expected = generator.render()
+        actual = (ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
+        self.assertEqual(
+            actual, expected,
+            "docs/CLI.md is stale; run: python tools/gen_cli_docs.py",
+        )
+
+    def test_every_command_appears_once(self):
+        import re
+
+        text = (ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
+        documented = re.findall(r"^### `([a-z0-9-]+)`$", text, re.MULTILINE)
+        self.assertEqual(len(documented), len(set(documented)), "duplicate command heading")
+        self.assertEqual(len(documented), 30)
+
+    def test_missing_help_is_marked_not_hidden(self):
+        text = (ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
+        self.assertIn("no help in source", text)
+
+
 if __name__ == "__main__":
     unittest.main()
