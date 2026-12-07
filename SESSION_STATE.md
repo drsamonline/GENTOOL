@@ -103,7 +103,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | `tools/check_repo.py` | passes — the CLI-claim check needs the Windows ctypes surface, so it was run with a shim (see note) |
 | First Windows CI run | **35 tests, 2 failures** — found two test defects (C12, C13) that had been invisible while the repository was empty. |
 | Final Windows CI run | **35 tests, OK** — green on `main`. |
-| GitHub Pages | **not yet enabled.** The Pages workflow fails at site creation with `Resource not accessible by integration`; the App token cannot create the Pages site. Enable once in Settings → Pages → Source: **GitHub Actions**, after which every push to `docs/` deploys. |
+| GitHub Pages | **enabled and deploying.** GitHub enabled it as *legacy, from `main` /` root* rather than the `/docs` artifact. A root `index.html` now redirects `/` → `/docs/`, so the site works under either pipeline. To serve `docs/` directly, switch Settings → Pages → Source to **GitHub Actions**. |
 
 > Note: `check_repo.py`'s `check_documented_cli_claims()` spawns
 > `python src/gentool_cli.py <cmd> --help` in a child process, which cannot
