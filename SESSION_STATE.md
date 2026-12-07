@@ -18,15 +18,27 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Version | 1.4.0 |
 | Phases 1–4 (ROADMAP.md) | Delivered |
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
-| Total audit findings | 35 |
+| Total audit findings | 36 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **Phase 2.2 — reports (E19, E20, E21, E22)** |
+| Next batch | **Phase 2.3 — mutation safety + GUI hygiene (E23, E24, E25)** |
 
 ## The blocking defects, in one line each
 
 1. ~~**The CLI cannot start on any non-Windows platform.**~~ **Fixed in Batch 1.1.**
 2. ~~**`patch-pe` is not atomic.**~~ **Fixed in Batch 1.2.**
 3. ~~**The SHA-256 patch guard is dead code.**~~ **Fixed in Batch 1.2.**
+
+## Phase 2.2 — reports worth sending (done)
+
+| Item | State |
+|---|---|
+| E19 — SARIF rules, helpUri, tags, ruleIndex, fingerprints | done |
+| E19 — unreadable files emitted as `GENTOOL008` | done |
+| E20 — `--baseline` suppression | done |
+| E21 — `scan-diff` subcommand | done (30 commands now) |
+| E22 — self-contained HTML report | done, `scan --format html` |
+| Command count updated everywhere | README, card, landing, audit, CLI.md |
+| Linux suite | **102 passed, 17 skipped** |
 
 ## Phase 2.1 — performance (done)
 
@@ -87,7 +99,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | E1 — lazy Windows bindings | done, `src/gentool/_win32.py` |
 | E11 — cross-platform test split | done, `tests/test_pure.py`, 16 skips on non-Windows |
 | E12 — CI lint + test-pure jobs | done, 3 jobs total |
-| Linux suite | 39 → 50 → 57 → 69 → 78 → **87 passed, 17 skipped** (Phase 2.1) |
+| Linux suite | 39 → 50 → 57 → 69 → 78 → 87 → **102 passed, 17 skipped** (Phase 2.2) |
 | `ruff check src tools tests` | clean |
 | New findings while fixing | C14 (POSIX path semantics), C15 (GUID width) |
 
@@ -98,7 +110,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | `compileall src/ tools/` | clean |
 | All relative Markdown links | resolve |
 | `docs/index.html` + `404.html` | well-formed, zero external asset requests, all in-page anchors resolve |
-| `docs/CLI.md` | 29 commands generated from the argparse tree |
+| `docs/CLI.md` | 30 commands generated from the argparse tree |
 | Licence consistency | `LICENSE`, `pyproject.toml`, README badge, landing page, footer |
 | `tools/check_repo.py` | passes — the CLI-claim check needs the Windows ctypes surface, so it was run with a shim (see note) |
 | First Windows CI run | **35 tests, 2 failures** — found two test defects (C12, C13) that had been invisible while the repository was empty. |

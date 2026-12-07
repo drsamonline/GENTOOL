@@ -1,8 +1,9 @@
 """Static compatibility scanner for legacy Windows software directories."""
 
+import hashlib
 import pathlib
 import struct
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from .ini_keys import COORD_RE as OFFSCREEN_KEY_RE
 
@@ -410,67 +411,106 @@ SCAN_REPORT_SCHEMA_VERSION = "1.0"
 
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 SARIF_VERSION = "2.1.0"
+SARIF_INFORMATION_URI = "https://github.com/drsamonline/GENTOOL"
+SARIF_DOCS = "https://github.com/drsamonline/GENTOOL/blob/main/docs/"
+
+
+def _rule(rule_id, name, level, short, full, help_text, tags, doc):
+    """One SARIF rule with the metadata GitHub Code Scanning actually uses."""
+    return {
+        "id": rule_id,
+        "name": name,
+        "shortDescription": {"text": short},
+        "fullDescription": {"text": full},
+        "defaultConfiguration": {"level": level},
+        "help": {"text": help_text, "markdown": help_text},
+        "helpUri": SARIF_DOCS + doc,
+        "properties": {
+            "tags": tags,
+            # SARIF `fixes` need a byte-exact replacement we cannot always
+            # compute, and a wrong fix is worse than none. The remedy is stated
+            # instead, and the CLI command is in `help`.
+            "remediation": help_text,
+        },
+    }
+
 
 SARIF_RULES: List[Dict[str, Any]] = [
-    {
-        "id": "GENTOOL001",
-        "name": "OffscreenIniCoordinate",
-        "shortDescription": {"text": "INI window coordinate parked off-screen"},
-        "fullDescription": {
-            "text": "A legacy INI key stores a sentinel window coordinate (for example 10000 or 65535) that places the window outside every Windows 10/11 display."
-        },
-        "defaultConfiguration": {"level": "error"},
-        "help": {"text": "Run 'gentool sanitize-ini <file>' (or 'gentool apply-profile') to clamp the coordinate back on-screen."},
-    },
-    {
-        "id": "GENTOOL002",
-        "name": "Win16OrDosBinary",
-        "shortDescription": {"text": "16-bit or DOS binary cannot run on 64-bit Windows"},
-        "fullDescription": {"text": "NE/LE/MZ 16-bit binaries are unsupported by WoW64 and must be replaced, repackaged, or run inside a 32-bit virtual machine."},
-        "defaultConfiguration": {"level": "error"},
-        "help": {"text": "Replace the binary or install a 32-bit (x86) build before deploying on Windows 10/11."},
-    },
-    {
-        "id": "GENTOOL003",
-        "name": "LegacyKernelDriver",
-        "shortDescription": {"text": "Legacy kernel driver or VxD present"},
-        "fullDescription": {"text": "Windows 10/11 requires signed WDM/KMDF drivers; legacy .sys/.vxd drivers will not load."},
-        "defaultConfiguration": {"level": "warning"},
-        "help": {"text": "Remove the legacy driver dependency or obtain a signed replacement."},
-    },
-    {
-        "id": "GENTOOL004",
-        "name": "LegacyWindowApiImport",
-        "shortDescription": {"text": "Legacy window management API import"},
-        "fullDescription": {"text": "The binary imports window APIs (EnableWindow, GetLastActivePopup, CreateWindowEx, MoveWindow, SetWindowPos, GetVersion*) that trigger modal deadlocks, hidden-owner focus traps, or off-screen windows on Windows 10/11."},
-        "defaultConfiguration": {"level": "warning"},
-        "help": {"text": "Launch the app through WinCompatLaunch32.exe with wincompat32.dll, or patch the affected call sites."},
-    },
-    {
-        "id": "GENTOOL005",
-        "name": "LegacyDialogTemplate",
-        "shortDescription": {"text": "Legacy dialog template regression"},
-        "fullDescription": {"text": "An RT_DIALOG resource uses WS_POPUP sentinel coordinates, starts disabled, or omits DS_SETFONT, which can leave dialogs unreadable or off-screen on modern DWM."},
-        "defaultConfiguration": {"level": "warning"},
-        "help": {"text": "Rewrite the dialog template (WS_POPUP -> WS_CHILD plus DS_SETFONT) or install the runtime shim."},
-    },
-    {
-        "id": "GENTOOL006",
-        "name": "ReadOnlyBinary",
-        "shortDescription": {"text": "Binary is read-only"},
-        "fullDescription": {"text": "Read-only executables and DLLs block in-place PE patching and may live in a write-protected Program Files install."},
-        "defaultConfiguration": {"level": "note"},
-        "help": {"text": "Clear the read-only attribute before patching, or install into a user-writable folder."},
-    },
-    {
-        "id": "GENTOOL007",
-        "name": "InstallShield6CabSet",
-        "shortDescription": {"text": "InstallShield 6 ISc( cabinet set"},
-        "fullDescription": {"text": "The directory contains an InstallShield 6 data1.hdr/data*.cab set, which can be unpacked with 'gentool is6-extract'."},
-        "defaultConfiguration": {"level": "note"},
-        "help": {"text": "Run 'gentool is6-list <Disk1>' and 'gentool is6-extract <Disk1> --out <dir>'."},
-    },
+    _rule(
+        "GENTOOL001", "OffscreenIniCoordinate", "error",
+        "INI window coordinate parked off-screen",
+        "A legacy INI key stores a sentinel window coordinate (for example 10000 or "
+        "65535) that places the window outside every Windows 10/11 display.",
+        "Run 'gentool sanitize-ini <file>' (or 'gentool apply-profile') to clamp the coordinate back on-screen.",
+        ["compatibility", "ini", "window-placement"], "BINARY_PATCHING_GUIDE.md",
+    ),
+    _rule(
+        "GENTOOL002", "Win16OrDosBinary", "error",
+        "16-bit or DOS binary cannot run on 64-bit Windows",
+        "NE/LE/MZ 16-bit binaries are unsupported by WoW64 and must be replaced, "
+        "repackaged, or run inside a 32-bit virtual machine.",
+        "Replace the binary or install a 32-bit (x86) build before deploying on Windows 10/11.",
+        ["compatibility", "win16", "blocking"], "ARCHITECTURE.md",
+    ),
+    _rule(
+        "GENTOOL003", "LegacyKernelDriver", "warning",
+        "Legacy kernel driver or VxD present",
+        "Windows 10/11 requires signed WDM/KMDF drivers; legacy .sys/.vxd drivers will not load.",
+        "Remove the legacy driver dependency or obtain a signed replacement.",
+        ["compatibility", "driver"], "ARCHITECTURE.md",
+    ),
+    _rule(
+        "GENTOOL004", "LegacyWindowApiImport", "warning",
+        "Legacy window management API import",
+        "The binary imports window APIs (EnableWindow, GetLastActivePopup, CreateWindowEx, "
+        "MoveWindow, SetWindowPos, GetVersion*) that trigger modal deadlocks, hidden-owner "
+        "focus traps, or off-screen windows on Windows 10/11.",
+        "Launch the app through WinCompatLaunch32.exe with wincompat32.dll, or patch the affected call sites.",
+        ["compatibility", "shim", "win32"], "RUNTIME_SHIM.md",
+    ),
+    _rule(
+        "GENTOOL005", "LegacyDialogTemplate", "warning",
+        "Legacy dialog template regression",
+        "An RT_DIALOG resource uses WS_POPUP sentinel coordinates, starts disabled, or omits "
+        "DS_SETFONT, which can leave dialogs unreadable or off-screen on modern DWM.",
+        "Rewrite the dialog template (WS_POPUP -> WS_CHILD plus DS_SETFONT) or install the runtime shim.",
+        ["compatibility", "dialog", "win32"], "RUNTIME_SHIM.md",
+    ),
+    _rule(
+        "GENTOOL006", "ReadOnlyBinary", "note",
+        "Binary is read-only",
+        "Read-only executables and DLLs block in-place PE patching and may live in a "
+        "write-protected Program Files install.",
+        "Clear the read-only attribute before patching, or install into a user-writable folder.",
+        ["packaging", "permissions"], "PACKAGING_GUIDE.md",
+    ),
+    _rule(
+        "GENTOOL007", "InstallShield6CabSet", "note",
+        "InstallShield 6 ISc( cabinet set",
+        "The directory contains an InstallShield 6 data1.hdr/data*.cab set, which can be "
+        "unpacked with 'gentool is6-extract'.",
+        "Run 'gentool is6-list <Disk1>' and 'gentool is6-extract <Disk1> --out <dir>'.",
+        ["packaging", "installer", "installshield"], "INSTALLSHIELD_IS6.md",
+    ),
+    _rule(
+        "GENTOOL008", "UnreadableBinary", "error",
+        "File could not be read or parsed",
+        "The scanner could not analyse this file, so it cannot report it as safe. A clean "
+        "result does not cover files listed under this rule.",
+        "Check the file is readable and not corrupt; re-run 'gentool inspect-pe <file>' for the exact error.",
+        ["compatibility", "diagnostics", "false-negative"], "AUDIT.md",
+    ),
 ]
+
+_RULE_INDEX = {rule["id"]: index for index, rule in enumerate(SARIF_RULES)}
+
+
+def _sarif_uri(path: str) -> str:
+    """Absolute filesystem path to a SARIF artifact URI."""
+    posix = path.replace("\\", "/")
+    if not posix.startswith("/"):
+        posix = "/" + posix  # Windows drive path: C:/x -> /C:/x
+    return "file://" + posix
 
 
 def _sarif_location(file_rel: str, line: int | None = None) -> Dict[str, Any]:
@@ -482,22 +522,44 @@ def _sarif_location(file_rel: str, line: int | None = None) -> Dict[str, Any]:
     return {"physicalLocation": physical}
 
 
-def scan_to_sarif(report: Dict[str, Any], tool_version: str | None = None) -> Dict[str, Any]:
-    """Convert a scan_directory() report into a SARIF v2.1.0 log for GitHub Code Scanning."""
+def _fingerprint(rule_id: str, file_rel: str, message: str) -> Dict[str, str]:
+    """Stable identity so GitHub tracks a finding across commits.
+
+    Without partialFingerprints every push closes and reopens the same alerts.
+    """
+    digest = hashlib.sha256(f"{rule_id}|{file_rel}|{message}".encode("utf-8")).hexdigest()
+    return {"gentool/v1": digest[:32]}
+
+
+def scan_to_sarif(
+    report: Dict[str, Any],
+    tool_version: str | None = None,
+    baseline: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """Convert a scan_directory() report into a SARIF v2.1.0 log for GitHub Code Scanning.
+
+    ``baseline`` maps fingerprint to baselineState (see :func:`baseline_fingerprints`),
+    which marks pre-existing findings so a pull request reports only what it added.
+    """
     from . import __version__
 
     results: List[Dict[str, Any]] = []
     level_by_rule = {r["id"]: r["defaultConfiguration"]["level"] for r in SARIF_RULES}
 
     def add(rule_id: str, file_rel: str, message: str, line: int | None = None) -> None:
-        results.append(
-            {
-                "ruleId": rule_id,
-                "level": level_by_rule[rule_id],
-                "message": {"text": message},
-                "locations": [_sarif_location(file_rel, line)],
-            }
-        )
+        fingerprint = _fingerprint(rule_id, file_rel, message)
+        result: Dict[str, Any] = {
+            "ruleId": rule_id,
+            "ruleIndex": _RULE_INDEX[rule_id],
+            "level": level_by_rule[rule_id],
+            "message": {"text": message},
+            "locations": [_sarif_location(file_rel, line)],
+            "partialFingerprints": fingerprint,
+        }
+        if baseline:
+            key = next(iter(fingerprint.values()))
+            result["baselineState"] = baseline.get(key, "new")
+        results.append(result)
 
     for item in report.get("offscreen_ini_keys", []):
         add(
@@ -525,25 +587,50 @@ def scan_to_sarif(report: Dict[str, Any], tool_version: str | None = None) -> Di
         add("GENTOOL006", ro, "Binary is read-only; in-place patching will fail")
     for cab in report.get("installshield_cabs", []):
         add("GENTOOL007", cab, "InstallShield 6 ISc( cabinet header")
+    for item in report.get("unparsed", []):
+        add("GENTOOL008", item["file"], f"Could not be analysed: {item['error']}")
 
-    return {
-        "$schema": SARIF_SCHEMA,
-        "version": SARIF_VERSION,
-        "runs": [
+    run: Dict[str, Any] = {
+        "tool": {
+            "driver": {
+                "name": "gentool",
+                "fullName": "gentool legacy Win32 compatibility toolkit",
+                "informationUri": SARIF_INFORMATION_URI,
+                "version": tool_version or __version__,
+                "rules": SARIF_RULES,
+                "supportedTaxonomies": [],
+            }
+        },
+        "originalUriBaseIds": {"SRCROOT": {"uri": _sarif_uri(report.get("target", "")) + "/"}},
+        "results": results,
+        "invocations": [
             {
-                "tool": {
-                    "driver": {
-                        "name": "gentool",
-                        "informationUri": "https://github.com/gentool/gentool",
-                        "version": tool_version or __version__,
-                        "rules": SARIF_RULES,
-                    }
-                },
-                "originalUriBaseIds": {"SRCROOT": {"uri": report["target"].replace("\\", "/") + "/"}},
-                "results": results,
+                "executionSuccessful": True,
+                "toolExecutionNotifications": (
+                    [
+                        {
+                            "level": "warning",
+                            "message": {"text": f"{len(report['unparsed'])} file(s) could not be read"},
+                        }
+                    ]
+                    if report.get("unparsed")
+                    else []
+                ),
             }
         ],
+        "properties": {"schemaVersion": report.get("schema_version", "")},
     }
+    return {"$schema": SARIF_SCHEMA, "version": SARIF_VERSION, "runs": [run]}
+
+
+def baseline_fingerprints(sarif: Dict[str, Any]) -> Dict[str, str]:
+    """Collect every fingerprint in a SARIF log, for use as a baseline."""
+    found: Dict[str, str] = {}
+    for run in sarif.get("runs", []):
+        for result in run.get("results", []):
+            for value in (result.get("partialFingerprints") or {}).values():
+                found[value] = "unchanged"
+    return found
 
 
 def scan_to_markdown(report: Dict[str, Any]) -> str:

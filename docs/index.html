@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>gentool — legacy Win32 compatibility toolkit</title>
-<meta name="description" content="gentool diagnoses, shims, patches and repackages legacy Windows 32-bit software that breaks on Windows 10 and 11. 29 commands, a runtime IAT shim, an InstallShield 6 extractor, a SHA-locked PE patcher and a native Win32 studio.">
+<meta name="description" content="gentool diagnoses, shims, patches and repackages legacy Windows 32-bit software that breaks on Windows 10 and 11. 30 commands, a runtime IAT shim, an InstallShield 6 extractor, a SHA-locked PE patcher and a native Win32 studio.">
 <meta name="theme-color" content="#0D1117">
 <meta property="og:title" content="gentool — legacy Win32 compatibility toolkit">
 <meta property="og:description" content="Find out why a legacy Windows app breaks on Windows 10/11, then make the smallest change that fixes it.">
@@ -207,7 +207,7 @@ footer{border-top:1px solid var(--border);background:var(--bg2);padding:40px 0 5
 <!-- ================= HERO ================= -->
 <div class="hero">
   <div class="wrap">
-    <span class="eyebrow"><span class="dot" aria-hidden="true"></span> v1.4.0 · Windows 10 / 11 · 29 commands</span>
+    <span class="eyebrow"><span class="dot" aria-hidden="true"></span> v1.4.0 · Windows 10 / 11 · 30 commands</span>
     <h1>Legacy Windows apps, <em>diagnosed</em> and repaired.</h1>
     <p class="lede">
       A frozen dialog, a window parked at 64,000 pixels, an installer that refuses to start.
@@ -337,7 +337,7 @@ footer{border-top:1px solid var(--border);background:var(--bg2);padding:40px 0 5
         <h3>Diagnose</h3>
         <p>Classify every binary by header, parse imports, risk APIs and dialog templates, and read the INI files.</p>
         <div class="cmds">
-          <span class="chip">scan</span><span class="chip">inspect-pe</span><span class="chip">audit-deps</span><span class="chip">triage-dmp</span>
+          <span class="chip">scan</span><span class="chip">scan-diff</span><span class="chip">inspect-pe</span><span class="chip">audit-deps</span><span class="chip">triage-dmp</span>
         </div>
       </div>
       <div class="stage">
@@ -371,7 +371,7 @@ footer{border-top:1px solid var(--border);background:var(--bg2);padding:40px 0 5
 <!-- ================= COMMANDS ================= -->
 <section id="commands">
   <div class="wrap">
-    <h2 class="h2">Twenty-nine commands</h2>
+    <h2 class="h2">Thirty commands</h2>
     <p class="sub">Filter by what you are trying to do. Every command is documented with its arguments and defaults in the CLI reference.</p>
     <div class="filters" role="group" aria-label="Filter commands">
       <button data-f="all" aria-pressed="true">All</button>
@@ -519,7 +519,7 @@ footer{border-top:1px solid var(--border);background:var(--bg2);padding:40px 0 5
     </div>
     <div class="fbot">
       <span>Built by Dr Sohil Momin</span>
-      <span class="mono" style="font-size:11.5px">v1.4.0 · 29 commands · no telemetry</span>
+      <span class="mono" style="font-size:11.5px">v1.4.0 · 30 commands · no telemetry</span>
     </div>
   </div>
 </footer>

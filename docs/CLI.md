@@ -406,9 +406,22 @@ Scan a legacy app directory for Win10/11 risks
 | Option | Meaning |
 |---|---|
 | `--threshold` INT · default `3200` | *(no help in source)* |
-| `--format` FORMAT | one of `text`, `json`, `sarif`, `md` — Output format (sarif emits SARIF v2.1.0 for GitHub Code Scanning) |
+| `--format` FORMAT | one of `text`, `json`, `sarif`, `md`, `html` — Output format (sarif emits SARIF v2.1.0 for GitHub Code Scanning) |
 | `--json` | Alias for --format json |
+| `--baseline` PATH | Existing SARIF log; matching findings are marked unchanged (new ones only) |
 | `--strict` | Exit 1 when the scan finds anything, including files it could not read |
+
+
+### `scan-diff`
+
+Compare two scan JSON reports: fixed, remaining, added
+
+**Positional**
+
+| Argument | Meaning |
+|---|---|
+| `before` | *(no help in source)* |
+| `after` | *(no help in source)* |
 
 
 ### `shim-log`

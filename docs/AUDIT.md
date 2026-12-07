@@ -1,7 +1,7 @@
 # gentool 1.4.0 — Audit
 
 **Audited:** 2026-12-07 · **Scope:** the full `gentool-1.4.0` tree as shipped
-(9,233 lines of Python, 1,990 lines of Rust, 1,289 lines of C#, 29 CLI
+(9,233 lines of Python, 1,990 lines of Rust, 1,289 lines of C#, 30 CLI
 subcommands, 35 tests).
 
 Every finding below was reproduced, not inferred. Where a hypothesis did not
@@ -29,8 +29,8 @@ find is not an audit.
 | S1 — Blocking | 3 |
 | S2 — Major | 7 |
 | S3 — Moderate | 16 |
-| S4 — Minor | 9 |
-| **Total** | **35** |
+| S4 — Minor | 10 |
+| **Total** | **36** |
 
 The headline: **the toolkit works on the machine it was built on and nowhere
 else, and its most destructive verb (patch-pe) is not atomic.** Both are fixable
@@ -64,7 +64,7 @@ $ echo $?
 
 **Impact.** `gentool --version` fails. `pip install gentool` then `gentool` fails.
 Linux CI, Docker, and WSL users get a traceback instead of a CLI. Eight of the
-29 subcommands are pure-Python PE/cabinet work with no Win32 dependency at all —
+8 subcommands are pure-Python PE/cabinet work with no Win32 dependency at all —
 `scan`, `inspect-pe`, `is6-list`, `is6-extract`, `diff-pe`, `detect-archive`,
 `msi-list`, `triage-dmp` — and they are unreachable off Windows for no reason.
 
@@ -529,11 +529,12 @@ creates exactly two.
 | D2 | `README.md` shows a *static* `platform-Windows` shields badge where the CI status badge belongs, so a red build is invisible on the front page. |
 | D3 | `tools/check_repo.py` lists `PolyForm Noncommercial` in `FORBIDDEN_PATTERNS`, so the licence change to PolyForm NC makes the repo's own hygiene check fail until it is updated. |
 | D4 | `__version__` fallback in `__init__.py` catches bare `Exception`; a corrupted `VERSION` file silently yields a metadata version instead of failing loudly. |
-| D5 | `docs/` is five files totalling 292 lines for 29 subcommands — there is no per-command reference, no installation page, no user guide, no troubleshooting page. |
+| D5 | `docs/` is five files totalling 292 lines for 30 subcommands — there is no per-command reference, no installation page, no user guide, no troubleshooting page. |
 | D6 | No screenshot of the GUI exists anywhere in the repository or its docs. |
 | D7 | `bin/*.exe` and `bin/*.dll` are gitignored (correct) but shipped inside the release zip, so the repo and the zip diverge — worth stating explicitly in the README. |
 | D8 | No `[project.optional-dependencies]` entry for `ruff`, so the lint toolchain is not reproducible from `pyproject.toml`. |
 | D9 | `SESSION_STATE.md` is an internal work log at the repository root; sibling repos keep such notes under `docs/`. |
+| D10 | The SARIF log declared `informationUri: https://github.com/gentool/gentool`, a repository that does not exist, and built `originalUriBaseIds.SRCROOT` from a raw filesystem path rather than a `file://` URI. Both fixed in Phase 2.2. |
 
 ---
 

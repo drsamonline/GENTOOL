@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="ct cd">
   <title id="ct">gentool</title>
-  <desc id="cd">gentool — a Windows 10/11 legacy 32-bit compatibility toolkit: scanner, runtime IAT shim, PE patcher, InstallShield 6 extractor and x64 packager, with 29 CLI subcommands and a native Win32 GUI.</desc>
+  <desc id="cd">gentool — a Windows 10/11 legacy 32-bit compatibility toolkit: scanner, runtime IAT shim, PE patcher, InstallShield 6 extractor and x64 packager, with 30 CLI subcommands and a native Win32 GUI.</desc>
 
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -56,7 +56,7 @@
   <!-- chips -->
   <g class="mono" font-size="12">
     <rect x="64" y="252" width="118" height="28" rx="14" fill="#16233A" stroke="#33414F"/>
-    <text x="123" y="271" text-anchor="middle" fill="#6BA1FF">29 commands</text>
+    <text x="123" y="271" text-anchor="middle" fill="#6BA1FF">30 commands</text>
 
     <rect x="192" y="252" width="132" height="28" rx="14" fill="#141E2B" stroke="#263141"/>
     <text x="258" y="271" text-anchor="middle" fill="#9AA8B8">Windows 10 / 11</text>

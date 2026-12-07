@@ -27,7 +27,9 @@ from gentool.packager import build_installer, build_patcher
 from gentool.pe_patcher import apply_patch_spec, restore_backup
 from gentool.profile_runner import apply_profile
 from gentool.recipes import apply_recipe, load_recipe, match_recipe, scan_hub
+from gentool.report import diff_reports, scan_to_html
 from gentool.scanner import (
+    baseline_fingerprints,
     count_findings,
     inspect_pe_metadata,
     scan_directory,
@@ -61,16 +63,27 @@ def main() -> int:
     p_scan.add_argument("--threshold", type=int, default=3200)
     p_scan.add_argument(
         "--format",
-        choices=("text", "json", "sarif", "md"),
+        choices=("text", "json", "sarif", "md", "html"),
         default=None,
         help="Output format (sarif emits SARIF v2.1.0 for GitHub Code Scanning)",
     )
     p_scan.add_argument("--json", action="store_true", help="Alias for --format json")
     p_scan.add_argument(
+        "--baseline",
+        type=pathlib.Path,
+        help="Existing SARIF log; matching findings are marked unchanged (new ones only)",
+    )
+    p_scan.add_argument(
         "--strict",
         action="store_true",
         help="Exit 1 when the scan finds anything, including files it could not read",
     )
+
+    p_diffscan = sub.add_parser(
+        "scan-diff", help="Compare two scan JSON reports: fixed, remaining, added"
+    )
+    p_diffscan.add_argument("before", type=pathlib.Path)
+    p_diffscan.add_argument("after", type=pathlib.Path)
 
     p_pe = sub.add_parser("inspect-pe", help="Inspect PE32/PE64 flags, ASLR, and imports")
     p_pe.add_argument("file", type=pathlib.Path)
@@ -255,12 +268,23 @@ def main() -> int:
         except (OSError, ValueError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2
+        baseline = None
+        if args.baseline is not None:
+            try:
+                baseline = baseline_fingerprints(
+                    json.loads(args.baseline.read_text(encoding="utf-8"))
+                )
+            except (OSError, json.JSONDecodeError) as exc:
+                print(f"error: cannot read baseline {args.baseline}: {exc}", file=sys.stderr)
+                return 2
         if fmt == "json":
             print(json.dumps(res, indent=2))
         elif fmt == "sarif":
-            print(json.dumps(scan_to_sarif(res), indent=2))
+            print(json.dumps(scan_to_sarif(res, baseline=baseline), indent=2))
         elif fmt == "md":
             print(scan_to_markdown(res), end="")
+        elif fmt == "html":
+            print(scan_to_html(res), end="")
         else:
             print(f"Target: {res['target']}")
             print(f"Counts: {res['counts']}")
@@ -275,6 +299,17 @@ def main() -> int:
                 print(f"  ! {item['file']}: {item['error']}")
         if args.strict and count_findings(res):
             return 1
+        return 0
+
+    if args.cmd == "scan-diff":
+        try:
+            before = json.loads(args.before.read_text(encoding="utf-8"))
+            after = json.loads(args.after.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        diff = diff_reports(before, after)
+        print(json.dumps(diff, indent=2))
         return 0
 
     if args.cmd == "inspect-pe":

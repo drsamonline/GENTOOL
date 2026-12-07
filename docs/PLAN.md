@@ -67,7 +67,7 @@ and exits 0; `scan`, `inspect-pe`, `is6-list`, `is6-extract`, `diff-pe`,
 `detect-archive`, `msi-list`, `triage-dmp` all print `--help` and run against
 fixtures; the ubuntu CI job is green.
 
-**Met:** `--version` → rc 0; all 29 subcommands answer `--help`; a real scan of a
+**Met:** `--version` → rc 0; all 30 subcommands answer `--help`; a real scan of a
 PE32 fixture returns imports and risk APIs; 39 tests pass and 16 skip on Linux;
 `ruff` is clean; `lint` and `test-pure` jobs added.
 
@@ -145,12 +145,19 @@ and in the audit rather than the aspiration. A 13x improvement on a 42 s stall i
 the user-visible fix; the test asserts equivalence and a generous absolute bound
 so it is not flaky on a loaded runner.
 
-### Batch 2.2 — Reports worth sending (E19, E20, E21, E22)
+### Batch 2.2 — Reports worth sending (E19, E20, E21, E22) — **DONE**
 
 **Done when:** a SARIF upload to GitHub Code Scanning annotates the offending
 line with a rule description and a help link; `scan-diff` correctly classifies
 fixed / remaining / new findings on a before-after fixture pair; the HTML report
 opens offline and passes a link check.
+
+**Met:** every rule carries `helpUri` and tags and every result carries
+`ruleIndex` and `partialFingerprints`; `scan-diff` reports `{fixed: 1, remaining:
+2, added: 0}` on the fixture pair; the HTML report is asserted free of `<script`,
+`src="http`, `href="http`, `@import` and stylesheet links, is well-formed, and
+escapes HTML in paths. The SARIF upload itself is the one part not verifiable
+here — it needs a real Code Scanning run.
 
 ### Batch 2.3 — Mutation safety (E23, E24) and GUI hygiene (E25)
 

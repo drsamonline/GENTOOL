@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
+- **SARIF declared a repository that does not exist (D10).** `informationUri`
+  was `https://github.com/gentool/gentool`; it now points at this repository.
+  `originalUriBaseIds.SRCROOT` was built from a raw filesystem path, which is
+  not a URI; it is now a `file://` URI.
 - **PE checksum is 13x faster (C1).** The 16-bit carry-folded sum ran one Python
   loop iteration per two bytes: 8.4 s for 20 MB, so ~42 s for a 100 MB binary and
   `patch-pe` looked hung. It is now summed with `array('H')` over a `memoryview`,
@@ -101,6 +105,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Added
+- **SARIF that Code Scanning can act on (E19).** Every rule now carries
+  `helpUri`, `properties.tags` and `properties.remediation`; every result
+  carries `ruleIndex` and `partialFingerprints` (so an alert survives a push
+  instead of closing and reopening), and unreadable files are emitted as
+  `GENTOOL008` rather than being absent from the log.
+- **Baseline suppression (E20).** `scan --baseline existing.sarif` marks
+  findings already in the baseline as `unchanged`, so a pull request reports
+  only what it introduced.
+- **`scan-diff` (E21).** Compares two scan JSON reports and reports what was
+  fixed, what remains and what is new — the question the tool exists to answer.
+- **Self-contained HTML report (E22).** `scan --format html` writes one file with
+  severity pills, a findings table, an inventory and no external request of any
+  kind, so it opens on the offline machine where the legacy software lives.
 - **Exit-code contract (E17).** `scan` accepts `--strict`: exit `0` for a clean
   scan, `1` when anything was found or could not be read, `2` for a usage or IO
   error. Default behaviour is unchanged, so existing scripts keep working.

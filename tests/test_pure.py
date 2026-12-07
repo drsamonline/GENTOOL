@@ -37,6 +37,7 @@ from gentool import (  # noqa: E402
     manifest,
     packager,
     pe_patcher,
+    report,
     scanner,
     sxs,
 )
@@ -790,6 +791,201 @@ class HeaderDiscoveryTests(unittest.TestCase):
 
     def test_unreadable_path_is_reported(self):
         self.assertEqual(scanner.classify_executable(pathlib.Path("/no/such/file")), "unreadable")
+
+
+class SarifTests(unittest.TestCase):
+    """E19 and E20: SARIF carries the metadata Code Scanning needs, and a
+    baseline marks pre-existing findings."""
+
+    def _report(self, root):
+        (root / "app.ini").write_text("Left=64000\n", encoding="ascii")
+        (root / "data1.hdr").write_bytes(b"ISc(" + bytes(0x300))
+        return scanner.scan_directory(root)
+
+    def test_rules_carry_help_uri_and_tags(self):
+        for rule in scanner.SARIF_RULES:
+            with self.subTest(rule=rule["id"]):
+                self.assertTrue(rule["helpUri"].startswith("https://"))
+                self.assertIn("tags", rule["properties"])
+                self.assertIn("remediation", rule["properties"])
+                self.assertTrue(rule["shortDescription"]["text"])
+
+    def test_results_link_to_a_rule_and_carry_a_fingerprint(self):
+        with tempfile.TemporaryDirectory() as td:
+            sarif = scanner.scan_to_sarif(self._report(pathlib.Path(td)))
+        run = sarif["runs"][0]
+        self.assertTrue(run["results"])
+        for result in run["results"]:
+            with self.subTest(rule=result["ruleId"]):
+                self.assertIn("ruleIndex", result)
+                self.assertEqual(run["tool"]["driver"]["rules"][result["ruleIndex"]]["id"],
+                                 result["ruleId"])
+                self.assertEqual(len(result["partialFingerprints"]), 1)
+
+    def test_information_uri_points_at_this_repository(self):
+        with tempfile.TemporaryDirectory() as td:
+            sarif = scanner.scan_to_sarif(self._report(pathlib.Path(td)))
+        uri = sarif["runs"][0]["tool"]["driver"]["informationUri"]
+        self.assertEqual(uri, "https://github.com/drsamonline/GENTOOL")
+
+    def test_srcroot_is_a_file_uri(self):
+        with tempfile.TemporaryDirectory() as td:
+            sarif = scanner.scan_to_sarif(self._report(pathlib.Path(td)))
+        uri = sarif["runs"][0]["originalUriBaseIds"]["SRCROOT"]["uri"]
+        self.assertTrue(uri.startswith("file://"), uri)
+
+    def test_unreadable_files_become_a_finding(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            self._truncated_pe32(root / "broken.dll")
+            sarif = scanner.scan_to_sarif(scanner.scan_directory(root))
+        ids = {r["ruleId"] for r in sarif["runs"][0]["results"]}
+        self.assertIn("GENTOOL008", ids)
+
+    def test_baseline_marks_existing_findings_unchanged(self):
+        with tempfile.TemporaryDirectory() as td:
+            report = self._report(pathlib.Path(td))
+        first = scanner.scan_to_sarif(report)
+        baseline = scanner.baseline_fingerprints(first)
+        second = scanner.scan_to_sarif(report, baseline=baseline)
+        states = {r["baselineState"] for r in second["runs"][0]["results"]}
+        self.assertEqual(states, {"unchanged"})
+
+    def test_a_new_finding_is_reported_as_new(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            report = self._report(root)
+            first = scanner.scan_to_sarif(report)
+            baseline = scanner.baseline_fingerprints(first)
+            (root / "extra.ini").write_text("Top=-32000\n", encoding="ascii")
+            second = scanner.scan_to_sarif(scanner.scan_directory(root), baseline=baseline)
+        states = [r["baselineState"] for r in second["runs"][0]["results"]]
+        self.assertIn("new", states)
+        self.assertIn("unchanged", states)
+
+    def _truncated_pe32(self, path):
+        import struct as _struct
+
+        buf = bytearray(0x60)
+        buf[0:2] = b"MZ"
+        _struct.pack_into("<I", buf, 0x3C, 0x40)
+        buf[0x40:0x44] = b"PE\x00\x00"
+        _struct.pack_into("<H", buf, 0x44, 0x014C)
+        _struct.pack_into("<H", buf, 0x46, 1)
+        _struct.pack_into("<H", buf, 0x54, 224)
+        path.write_bytes(bytes(buf))
+        return path
+
+
+class ScanDiffTests(unittest.TestCase):
+    """E21: before/after comparison classifies fixed, remaining and added."""
+
+    def _report(self, root, ini_text):
+        (root / "app.ini").write_text(ini_text, encoding="ascii")
+        (root / "data1.hdr").write_bytes(b"ISc(" + bytes(0x300))
+        return scanner.scan_directory(root)
+
+    def test_classifies_fixed_remaining_and_added(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            before = self._report(root, "Left=64000\nTop=-32000\n")
+            after = self._report(root, "Left=64000\nBottom=99999\n")
+        diff = report.diff_reports(before, after)
+        fixed_files = {r["message"].split()[0] for r in diff["fixed"]}
+        self.assertIn("Top=-32000", fixed_files)
+        self.assertEqual(diff["summary"]["fixed"], 1)
+        self.assertEqual(diff["summary"]["added"], 0)
+        # the unchanged INI key and the cabinet set remain
+        self.assertGreaterEqual(diff["summary"]["remaining"], 2)
+
+    def test_identical_reports_have_nothing_fixed_or_added(self):
+        with tempfile.TemporaryDirectory() as td:
+            report_a = self._report(pathlib.Path(td), "Left=64000\n")
+        diff = report.diff_reports(report_a, report_a)
+        self.assertEqual(diff["summary"]["fixed"], 0)
+        self.assertEqual(diff["summary"]["added"], 0)
+        self.assertEqual(diff["summary"]["remaining"], len(report.collect_findings(report_a)))
+
+    def test_cli_scan_diff_round_trip(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            before = self._report(root, "Left=64000\nTop=-32000\n")
+            after = self._report(root, "Left=64000\n")
+            bp, ap = root / "b.json", root / "a.json"
+            bp.write_text(json.dumps(before), encoding="utf-8")
+            ap.write_text(json.dumps(after), encoding="utf-8")
+            res = _run_cli("scan-diff", str(bp), str(ap))
+        self.assertEqual(res.returncode, 0, res.stderr)
+        parsed = json.loads(res.stdout)
+        self.assertEqual(parsed["summary"]["fixed"], 1)
+
+
+class HtmlReportTests(unittest.TestCase):
+    """E22: one self-contained file that opens offline."""
+
+    def _html(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "app.ini").write_text("Left=64000\n", encoding="ascii")
+            (root / "data1.hdr").write_bytes(b"ISc(" + bytes(0x300))
+            return report.scan_to_html(scanner.scan_directory(root))
+
+    def test_makes_no_external_requests(self):
+        page = self._html()
+        for marker in ("<script", "src=\"http", "href=\"http", "@import", "<link rel=\"stylesheet"):
+            with self.subTest(marker=marker):
+                self.assertNotIn(marker, page)
+
+    def test_contains_the_findings(self):
+        page = self._html()
+        self.assertIn("GENTOOL001", page)
+        self.assertIn("GENTOOL007", page)
+        self.assertIn("Left=64000", page)
+        self.assertIn("Blocking", page)
+
+    def test_is_well_formed_html(self):
+        from html.parser import HTMLParser
+
+        void = {"area", "base", "br", "col", "embed", "hr", "img", "input",
+                "link", "meta", "source", "track", "wbr"}
+        stack, errors = [], []
+
+        class Check(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                if tag not in void:
+                    stack.append(tag)
+
+            def handle_endtag(self, tag):
+                if tag in void:
+                    return
+                if stack and stack[-1] == tag:
+                    stack.pop()
+                else:
+                    errors.append(tag)
+
+        checker = Check()
+        checker.feed(self._html())
+        self.assertEqual(stack, [])
+        self.assertEqual(errors, [])
+
+    def test_escapes_html_in_paths(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "app.ini").write_text("Left=64000\n", encoding="ascii")
+            rep = scanner.scan_directory(root)
+            rep["target"] = "<script>alert(1)</script>"
+            page = report.scan_to_html(rep)
+        self.assertNotIn("<script>alert(1)</script>", page)
+        self.assertIn("&lt;script&gt;", page)
+
+    def test_cli_emits_html(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "app.ini").write_text("Left=64000\n", encoding="ascii")
+            res = _run_cli("scan", str(root), "--format", "html")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("<!doctype html>", res.stdout)
+        self.assertIn("gentool compatibility report", res.stdout)
 
 
 if __name__ == "__main__":

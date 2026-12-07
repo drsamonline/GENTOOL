@@ -4,14 +4,14 @@
 
 <!-- visual:start -->
 <p align="center">
-  <img src="assets/readme/card.svg" alt="gentool — a Windows 10/11 legacy 32-bit compatibility toolkit: scanner, runtime IAT shim, PE patcher, InstallShield 6 extractor and x64 packager, with 29 CLI subcommands and a native Win32 GUI." width="100%">
+  <img src="assets/readme/card.svg" alt="gentool — a Windows 10/11 legacy 32-bit compatibility toolkit: scanner, runtime IAT shim, PE patcher, InstallShield 6 extractor and x64 packager, with 30 CLI subcommands and a native Win32 GUI." width="100%">
 </p>
 <!-- visual:end -->
 
 ### Diagnose, shim, patch and repackage legacy Win32 software — without a debugger, a VM, or a support ticket.
 
 ![Version](https://img.shields.io/badge/version-1.4.0-4C8DFF?style=flat-square)
-![Commands](https://img.shields.io/badge/commands-29-3FB950?style=flat-square)
+![Commands](https://img.shields.io/badge/commands-30-3FB950?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.10%2B-F7C948?style=flat-square)
 ![Licence](https://img.shields.io/badge/licence-PolyForm%20Noncommercial%201.0.0-BB8AF7?style=flat-square)
@@ -82,11 +82,11 @@ and every action showing the CLI command it runs. The full specification is in
 
 ![gentool GUI](docs/assets/ui-mockup.svg)
 
-## The 29 commands
+## The 30 commands
 
 | Group | Commands |
 |---|---|
-| **Diagnose** | `scan` · `inspect-pe` · `audit-deps` · `verify-ui` · `trace-ui` · `triage-dmp` |
+| **Diagnose** | `scan` · `scan-diff` · `inspect-pe` · `audit-deps` · `verify-ui` · `trace-ui` · `triage-dmp` |
 | **Remediate** | `sanitize-ini` · `patch-pe` · `patch-dialog` · `inject-cave` · `find-caves` · `synthesize-manifest` · `sxs-manifest` · `create-shim-shortcut` · `apply-recipe` · `apply-profile` |
 | **Unpack** | `is6-list` · `is6-extract` · `is5-list` · `detect-archive` · `extract-sfx` · `msi-list` |
 | **Build** | `build-shim` · `build-installer` · `build-patcher` |
