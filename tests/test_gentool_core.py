@@ -338,7 +338,11 @@ class GentoolCoreTests(unittest.TestCase):
             exe = build_broken_win7_test_exe(pathlib.Path(td) / "TestBrokenWin7App.exe")
 
             # Unshimmed run must show BOTH WS_DISABLED and off-screen [10000, 10043]
-            unshimmed = ui_verifier.verify_live_launch(exe, wait_seconds=4.0, launcher_exe=None)
+            # min_windows=2: the fixture creates exactly two windows, so waiting for
+            # both removes the race where only the main window has appeared.
+            unshimmed = ui_verifier.verify_live_launch(
+                exe, wait_seconds=6.0, launcher_exe=None, min_windows=2,
+            )
             self.assertTrue(unshimmed["running"])
             self.assertGreaterEqual(len(unshimmed["top_windows"]), 2)
             anomalies_str = "\n".join(unshimmed["anomalies"])
@@ -346,7 +350,9 @@ class GentoolCoreTests(unittest.TestCase):
             self.assertIn("offscreen", anomalies_str.lower())
 
             # Shimmed run via WinCompatLaunch32 + wincompat32.dll must fix both
-            shimmed = ui_verifier.verify_live_launch(exe, wait_seconds=4.0, launcher_exe=launcher)
+            shimmed = ui_verifier.verify_live_launch(
+                exe, wait_seconds=6.0, launcher_exe=launcher, min_windows=2,
+            )
             self.assertTrue(shimmed["running"])
             self.assertEqual(shimmed["anomalies"], [])
             titles = {w["title"]: w for w in shimmed["top_windows"]}

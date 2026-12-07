@@ -28,9 +28,9 @@ find is not an audit.
 |---|---|
 | S1 — Blocking | 3 |
 | S2 — Major | 7 |
-| S3 — Moderate | 15 |
+| S3 — Moderate | 16 |
 | S4 — Minor | 9 |
-| **Total** | **34** |
+| **Total** | **35** |
 
 The headline: **the toolkit works on the machine it was built on and nowhere
 else, and its most destructive verb (patch-pe) is not atomic.** Both are fixable
@@ -456,6 +456,32 @@ reference.
 **Fix (applied).** Fixed-width fields (`c_uint32` / `c_uint16`) and
 `HRESULT = ctypes.c_int32`. `bytes(GUID(x))` is now asserted equal to
 `uuid.UUID(x).bytes_le` for six vectors, and `sizeof(GUID) == 16` is a test.
+
+### C16. The UI "settle" fingerprint ignores the state it diagnoses
+
+`_window_fingerprint()` — used by `verify_live_launch()` to decide when the
+window tree has stopped changing — hashed only `title` and `rect`. A legacy app
+creates its main window *enabled*, then calls `EnableWindow(hwnd, FALSE)` a
+moment later. That transition leaves title and rect untouched, so the settle
+timer never restarted and the function could return a snapshot taken **before**
+the window was disabled:
+
+```text
+FAIL: test_06_live_win32_shim_fixes_broken_win7_exe
+AssertionError: 'WS_DISABLED' not found in ''
+```
+
+The window count assertion passed (both windows existed); only the diagnostic
+state was missing. On a loaded CI runner this fails intermittently.
+
+**Impact.** `verify-ui` and `trace-ui` can report "no anomalies" for an
+application whose window is disabled — a false negative from the tool whose job
+is to find exactly that.
+
+**Fix (applied).** `enabled`, `visible` and `hung` are part of the fingerprint,
+so the timer restarts when the state actually changes. `test_06` also now waits
+for both windows (`min_windows=2`) with a longer deadline, because the fixture
+creates exactly two.
 
 ---
 

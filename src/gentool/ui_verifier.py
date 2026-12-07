@@ -324,10 +324,24 @@ def trace_window_events(
 
 
 def _window_fingerprint(info: Dict[str, Any]) -> tuple:
-    """Stable identity for a window snapshot, used to detect when the UI settles."""
+    """Stable identity for a window snapshot, used to detect when the UI settles.
+
+    Title and rect alone are not enough: a legacy app typically creates its main
+    window *enabled*, then calls EnableWindow(hwnd, FALSE) a moment later. With
+    only title and rect in the fingerprint that transition is invisible, so the
+    settle timer never restarts and the snapshot can predate the very WS_DISABLED
+    state this module exists to report. `enabled`, `visible` and `hung` are part
+    of the fingerprint for that reason.
+    """
     return tuple(
         sorted(
-            (window.get("title") or "", tuple(window.get("rect") or ()))
+            (
+                window.get("title") or "",
+                tuple(window.get("rect") or ()),
+                bool(window.get("enabled")),
+                bool(window.get("visible")),
+                bool(window.get("hung")),
+            )
             for window in info.get("top_windows") or []
         )
     )

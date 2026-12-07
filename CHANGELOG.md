@@ -30,6 +30,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `fixups_va` list in the PE fixture, an unused `uuid` import, and an unused
   loop variable in `manifest` (B007, replaced with an existence test).
 
+- **`verify-ui` / `trace-ui` could report "no anomalies" for a disabled window
+  (C16).** The settle fingerprint used by `verify_live_launch()` hashed only
+  window title and rect, so the `EnableWindow(hwnd, FALSE)` transition that
+  legacy apps perform a moment after creating the window was invisible to it,
+  and the snapshot could predate the very state being diagnosed. The
+  fingerprint now includes `enabled`, `visible` and `hung`.
+
 ### Added
 - **`tests/test_pure.py`** — 39 platform-independent tests covering the import
   surface, the lazy DLL bindings, GUID byte layout against `uuid`, Windows path
