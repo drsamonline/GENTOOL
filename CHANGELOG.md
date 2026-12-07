@@ -149,6 +149,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Added
+- **A one-line probable cause from a minidump (E42).** `triage-dump` already
+  resolved the faulting module and listed detailed suggestions; it now leads with
+  a single verdict, e.g. `Null or near-null pointer write in LegacyApp.exe+0x1100.`
+  Load-time failures (`0xC0000135`, `0xC0000139`, `0xC0000142`) deliberately quote
+  no module offset, because the loader raised them and no instruction faulted.
+- **Five modern VC++ runtimes added to the dependency table (E43).** `msvcp140.dll`,
+  `vcruntime140_1.dll`, `ucrtbase.dll`, `msvcp120.dll` and `msvcp100.dll` were all
+  missing — including the single most common cause of "this application failed to
+  start" on a VC++ 2015+ binary.
+- **`audit-deps --offline`** prints the redistributable list without URLs, for the
+  air-gapped machine where the legacy software lives.
 - **`shim-ini` — validate a `wincompat.ini` before deploying it (E40).** The shim
   parses this file in machine code inside the injected process, where an unknown
   key is silently ignored and a bad value silently falls back to the default.

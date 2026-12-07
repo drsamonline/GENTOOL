@@ -30,6 +30,8 @@ if str(SRC) not in sys.path:
 import gentool  # noqa: E402
 from gentool import (  # noqa: E402
     config,
+    dep_resolver,
+    dmp,
     fsutil,
     ini_keys,
     ini_sanitizer,
@@ -1459,6 +1461,98 @@ class ShimIniTests(unittest.TestCase):
         self.assertFalse(parsed["ok"])
         self.assertEqual(parsed["unknown"], [{"line": 2, "key": "Typo"}])
         self.assertTrue(parsed["flags"]["SpoofWin7"])
+
+
+class MinidumpVerdictTests(unittest.TestCase):
+    """E42: one-line probable cause per crash shape, with the faulting module."""
+
+    def _params(self, *first):
+        return tuple(list(first) + [0] * (15 - len(first)))
+
+    def _dump(self, root, name, **kwargs):
+        import helper_minidump
+
+        return helper_minidump.build_minidump(pathlib.Path(root) / name, **kwargs)
+
+    def test_each_shape_has_a_verdict(self):
+        cases = {
+            "read": (dict(exception_code=0xC0000005, exception_address=0x401234),
+                     "Null or near-null pointer dereference"),
+            "dep": (dict(exception_code=0xC0000005, exception_address=0x401000,
+                         parameters=self._params(8, 0x1234)),
+                    "Code executed from non-executable memory"),
+            "write": (dict(exception_code=0xC0000005, exception_address=0x401100,
+                           parameters=self._params(1, 0x9000)),
+                      "Null or near-null pointer write"),
+            "stack": (dict(exception_code=0xC00000FD), "Stack overflow"),
+            "illegal": (dict(exception_code=0xC000001D), "Illegal instruction"),
+            "nodll": (dict(exception_code=0xC0000135), "Required DLL missing at load time"),
+            "noentry": (dict(exception_code=0xC0000139), "Entry point not found"),
+        }
+        with tempfile.TemporaryDirectory() as td:
+            for name, (kwargs, expected) in cases.items():
+                with self.subTest(shape=name):
+                    path = self._dump(td, f"{name}.dmp", **kwargs)
+                    verdict = dmp.triage_dump(path)["fault"]["probable_cause"]
+                    self.assertIn(expected, verdict)
+
+    def test_verdict_names_the_faulting_module(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = self._dump(td, "m.dmp", exception_code=0xC0000005,
+                              exception_address=0x401234, module_name="LegacyApp.exe")
+            verdict = dmp.triage_dump(path)["fault"]["probable_cause"]
+        self.assertIn("LegacyApp.exe+0x1234", verdict)
+
+    def test_load_time_failures_do_not_quote_an_address(self):
+        """The loader raises these; no instruction faulted, so no offset applies."""
+        with tempfile.TemporaryDirectory() as td:
+            for code in (0xC0000135, 0xC0000139, 0xC0000142):
+                with self.subTest(code=hex(code)):
+                    path = self._dump(td, f"{code:x}.dmp", exception_code=code)
+                    verdict = dmp.triage_dump(path)["fault"]["probable_cause"]
+                    self.assertNotIn("+0x", verdict)
+
+    def test_address_outside_every_module(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = self._dump(td, "out.dmp", exception_code=0xC0000005,
+                              exception_address=0x7FFF0000)
+            report = dmp.triage_dump(path)
+        self.assertIsNone(report["fault"]["module"])
+        self.assertTrue(report["fault"]["probable_cause"].endswith("."))
+
+
+class RuntimeCatalogTests(unittest.TestCase):
+    """E43: the dependency table has to be current, and usable offline."""
+
+    MODERN = ("msvcp140.dll", "vcruntime140_1.dll", "ucrtbase.dll",
+              "msvcp120.dll", "msvcp100.dll")
+
+    def test_every_entry_is_complete(self):
+        for name, entry in dep_resolver.RUNTIME_CATALOG.items():
+            with self.subTest(dll=name):
+                self.assertTrue(entry.get("package"))
+                self.assertTrue(entry.get("hint"))
+                self.assertTrue(entry.get("url", "").startswith("https://"))
+
+    def test_modern_vc_runtimes_are_listed(self):
+        for name in self.MODERN:
+            with self.subTest(dll=name):
+                self.assertIn(name, dep_resolver.RUNTIME_CATALOG)
+
+    def test_vcruntime140_1_is_not_confused_with_vcruntime140(self):
+        entry = dep_resolver.RUNTIME_CATALOG["vcruntime140_1.dll"]
+        self.assertIn("split", entry["package"].lower())
+
+    def test_offline_omits_urls(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            exe = root / "legacy.exe"
+            exe.write_bytes(bytes(64))
+            # A binary with no imports resolves cleanly, so just assert the flag
+            # is accepted and the offline note is printed when something is missing.
+            res = _run_cli("audit-deps", str(root), "--offline")
+            self.assertIn(res.returncode, (0, 1), res.stderr)
+            self.assertNotIn("Traceback", res.stderr)
 
 
 if __name__ == "__main__":

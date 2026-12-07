@@ -288,6 +288,51 @@ def _exception_hints(code: int, parameters: List[int]) -> List[str]:
     return hints
 
 
+def _probable_cause(code: int, parameters: List[int], module: str | None,
+                    offset: int | None) -> str:
+    """One short verdict, before the detailed suggestions.
+
+    The suggestion list explains the mechanisms; this line answers "what
+    happened" for someone reading a support ticket.
+    """
+    where = ""
+    if module:
+        where = f" in {module}" + (f"+0x{offset:x}" if offset is not None else "")
+
+    # Load-time failures have no meaningful faulting address: the exception is
+    # raised by the loader, not by an instruction, so quoting a module offset
+    # would point the reader at code that never ran.
+    if code in (0xC0000135, 0xC0000139, 0xC0000142):
+        return {
+            0xC0000135: "Required DLL missing at load time — run audit-deps to list it.",
+            0xC0000139: "Entry point not found — a DLL of the wrong version is being loaded.",
+            0xC0000142: "DLL initialisation failed — a dependency of that DLL is itself missing.",
+        }[code]
+
+    if code == 0xC0000005:
+        operation = parameters[0] if parameters else None
+        target = parameters[1] if len(parameters) > 1 else None
+        if operation == 8:
+            return f"Code executed from non-executable memory{where} (DEP/NX)."
+        if target is not None and target < 0x10000:
+            verb = "write" if operation == 1 else "dereference"
+            return f"Null or near-null pointer {verb}{where}."
+        if operation == 1:
+            return f"Write to invalid memory{where} — usually a stale buffer or device context."
+        return f"Read from unmapped memory{where}."
+    if code == 0xC00000FD:
+        return f"Stack overflow{where} — unbounded recursion, often a re-entrant modal loop."
+    if code == 0xC000001D:
+        return f"Illegal instruction{where} — the binary targets a newer CPU than this machine."
+    if code == 0xC0000096:
+        return f"Privileged instruction{where} — legacy ring-0 code on modern Windows."
+    if code == 0xE06D7363:
+        return f"Unhandled C++ exception{where} — usually a missing runtime or a COM call returning E_FAIL."
+    if code == 0x80000003:
+        return f"Breakpoint exception{where} — a debugger, or a hard-coded int 3 left in the binary."
+    return f"Exception 0x{code:08X}{where}."
+
+
 def triage_dump(path: pathlib.Path) -> Dict[str, Any]:
     """Parse a minidump and report the faulting module, exception and remediation hints."""
     path = pathlib.Path(path)
@@ -344,6 +389,12 @@ def triage_dump(path: pathlib.Path) -> Dict[str, Any]:
         "module_offset_hex": f"0x{module_offset:X}" if module_offset is not None else None,
         "code_bytes": code_bytes.hex() if code_bytes else None,
     }
+    fault["probable_cause"] = _probable_cause(
+        exception["code"],
+        fault["parameters"],
+        fault["module"],
+        fault["module_offset"],
+    )
 
     suggestions = _exception_hints(exception["code"], fault["parameters"])
     if module is None:

@@ -22,7 +22,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
 | Total audit findings | 36 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **E38 transaction journal · E42 minidump depth · E43 runtime table** |
+| Next batch | **Phase 5 — release hardening (E45, E47, E48)** |
 
 ## The blocking defects, in one line each
 
@@ -37,6 +37,8 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | E36 — `activeCodePage` + `gdiScaling` manifest settings | done, 6 tests |
 | E37 — line-ending/section-preserving INI editing | done, 9 tests |
 | E40 — `shim-ini` validator | done |
+| E42 — one-line probable cause | done |
+| E43 — runtime table currency + `--offline` | done |
 | E41 — recipe schema versioning | enforced; `--migrate` deferred to schema 2 |
 | E38 — transaction journal + undo · E39 shim hooks · E40–E43 | pending |
 

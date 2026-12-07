@@ -74,6 +74,7 @@ Report missing legacy runtimes (VB6/MFC/OCX) for an app
 
 | Option | Meaning |
 |---|---|
+| `--offline` | Omit install URLs and print the redistributable list to fetch elsewhere |
 | `--extra-path` PATH | Additional DLL search directory (repeatable) |
 | `--json` | *(no help in source)* |
 

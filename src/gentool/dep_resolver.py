@@ -61,6 +61,31 @@ RUNTIME_CATALOG: Dict[str, Dict[str, str]] = {
         "hint": "Install vcredist_x86.exe (2013).",
         "url": "https://www.microsoft.com/en-us/download/details.aspx?id=40784",
     },
+    "msvcp140.dll": {
+        "package": "Visual C++ 2015-2022 C++ runtime",
+        "hint": "Install the latest 'Microsoft Visual C++ 2015-2022 Redistributable' (x86) — one package covers every version from 14.0 onward.",
+        "url": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
+    },
+    "vcruntime140_1.dll": {
+        "package": "Visual C++ 2019-2022 C++ runtime (split)",
+        "hint": "Split out of vcruntime140.dll in VS2019. Installing the 2015-2022 x86 redistributable supplies it; copying only vcruntime140.dll is not enough.",
+        "url": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
+    },
+    "ucrtbase.dll": {
+        "package": "Universal C Runtime (UCRT)",
+        "hint": "Ships with Windows 10/11. If it is genuinely absent the system files are damaged: run 'sfc /scannow'. Never copy ucrtbase.dll next to the app.",
+        "url": "https://learn.microsoft.com/cpp/windows/universal-crt-deployment",
+    },
+    "msvcp120.dll": {
+        "package": "Visual C++ 2013 C++ runtime",
+        "hint": "Install the 'Microsoft Visual C++ 2013 Redistributable' (x86). MSVCR120 alone is not sufficient for C++ binaries.",
+        "url": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
+    },
+    "msvcp100.dll": {
+        "package": "Visual C++ 2010 C++ runtime",
+        "hint": "Install the 'Microsoft Visual C++ 2010 Redistributable' (x86); it is not covered by the 2015-2022 package.",
+        "url": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
+    },
     "msvcp60.dll": {
         "package": "Visual C++ 6.0 C++ runtime",
         "hint": "Copy MSVCP60.DLL beside the EXE; it is freely redistributable with the app.",

@@ -101,8 +101,8 @@ Full specification in [UI-DESIGN.md](UI-DESIGN.md). These are the build steps.
 | **E39** | **Shim hook expansion.** `SetWindowPos` / `MoveWindow` clamp to the virtual screen; `GetSystemMetrics` version spoof; `RegQueryValueEx` version lie as an alternative to the manifest spoof. | Covers regressions the current `EnableWindow` hook cannot. | L |
 | **E40 — DONE** | **`wincompat.ini` schema + validation.** Publish the key list, validate on load, log unknown keys instead of ignoring them. | Users can tell a typo from a no-op. | S |
 | **E41 — DONE (validation; `--migrate` deferred)** | **Recipe schema versioning.** `schema_version` in every recipe; `gentool list-recipes --migrate` upgrades old ones; reject newer-than-supported with a clear message. | The hub can evolve without breaking pinned recipes. | M |
-| **E42** | **Minidump depth.** Exception record, faulting module resolution from the module list, and a one-line "probable cause" line for the three common legacy crash shapes. | `triage-dmp` becomes a diagnosis, not a header dump. | M |
-| **E43** | **Dependency resolver currency.** Versioned runtime table (VB6 SP6, MFC 4.2/7.1/14.x, MSVCRT, .NET) with per-Windows-version install links and a `--offline` mode that prints the required redistributable list only. | Links rot; a table can be updated without a release. | M |
+| **E42 — DONE** | **Minidump depth.** Exception record, faulting module resolution from the module list, and a one-line "probable cause" line for the three common legacy crash shapes. | `triage-dmp` becomes a diagnosis, not a header dump. | M |
+| **E43 — DONE (currency + offline)** | **Dependency resolver currency.** Versioned runtime table (VB6 SP6, MFC 4.2/7.1/14.x, MSVCRT, .NET) with per-Windows-version install links and a `--offline` mode that prints the required redistributable list only. | Links rot; a table can be updated without a release. | M |
 
 ---
 
@@ -212,3 +212,24 @@ The `--migrate` half is **not** built, deliberately. There is exactly one schema
 version, so a migration would have no source version to read from and would exist
 only as untested scaffolding. It lands with schema 2, where it can be written
 against a real old format and tested with real old recipes.
+
+---
+
+## Note on E43 ("per-Windows-version install links")
+
+The links are the same on Windows 10 and Windows 11: Microsoft ships one
+redistributable per Visual C++ generation and it installs identically on both.
+Adding a `windows:` field per entry would have been a column of identical values,
+so instead the work went where the table was actually wrong — five modern
+runtimes were missing entirely:
+
+| Added | Why it mattered |
+|---|---|
+| `msvcp140.dll` | The most common missing DLL in VC++ 2015+ binaries |
+| `vcruntime140_1.dll` | Split out in VS2019; installing only `vcruntime140.dll` is not enough |
+| `ucrtbase.dll` | Universal CRT — present on Win10/11, and if absent the system is damaged |
+| `msvcp120.dll` | VC++ 2013 C++ runtime; not covered by the 2015-2022 package |
+| `msvcp100.dll` | VC++ 2010 C++ runtime; not covered either |
+
+`audit-deps --offline` prints the redistributable list without URLs, for the
+air-gapped machine where the legacy software actually lives.

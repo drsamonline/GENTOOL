@@ -182,6 +182,11 @@ def main() -> int:
 
     p_dep = sub.add_parser("audit-deps", help="Report missing legacy runtimes (VB6/MFC/OCX) for an app")
     p_dep.add_argument("target", type=pathlib.Path, help="EXE or app directory")
+    p_dep.add_argument(
+        "--offline",
+        action="store_true",
+        help="Omit install URLs and print the redistributable list to fetch elsewhere",
+    )
     p_dep.add_argument("--extra-path", type=pathlib.Path, action="append", default=[],
                        help="Additional DLL search directory (repeatable)")
     p_dep.add_argument("--json", action="store_true")
@@ -545,8 +550,11 @@ def main() -> int:
                     print(f"  {m['dll']}  |  {m['package']}")
                     print(f"    needed by : {', '.join(m['required_by'])}")
                     print(f"    fix       : {m['hint']}")
-                    if m["url"]:
+                    if m["url"] and not args.offline:
                         print(f"    install   : {m['url']}")
+                if args.offline:
+                    print("\nOffline: fetch these redistributables on a connected machine and")
+                    print("install them on the target. Nothing here is downloadable from this one.")
             else:
                 print("\nAll imported DLLs resolve.")
         return 0 if res["ok"] else 1
@@ -668,6 +676,8 @@ def main() -> int:
                 print("\nNo exception stream; see suggestions below.")
             else:
                 print(f"Fault  : {fault['exception']} ({fault['code']}) at {fault['address_hex']}")
+            if fault.get("probable_cause"):
+                print(f"Cause  : {fault['probable_cause']}")
                 where = "unmapped memory"
                 if fault["module"]:
                     where = f"{fault['module']}+{fault['module_offset_hex']}"
