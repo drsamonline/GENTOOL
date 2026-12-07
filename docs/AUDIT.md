@@ -351,7 +351,7 @@ itself.
 store or a `cert:` provider that does not take `/p`. Offer `password_env:` to
 read it from an environment variable and warn when `/p` is used.
 
-### C8. The Rust GUI has no DPI awareness
+### C8. The Rust GUI has no DPI awareness — **FIXED in Phase 3.1**
 
 No `SetProcessDpiAwarenessContext`, no `GetDpiForWindow`, and every font is
 created at a fixed height:
@@ -363,10 +363,18 @@ let font_regular = CreateFontW(-13, 0, 0, 0, 400, ...);
 At 125% or 150% display scaling — the default on most modern laptops — the
 window is bitmap-stretched and text is blurry.
 
-**Fix.** Declare per-monitor-v2 DPI awareness in a manifest (the repo already
-synthesises manifests for other apps), scale every metric through a
-`scale(cx)` helper driven by `GetDpiForWindow`, and re-create fonts on
-`WM_DPICHANGED`.
+**Fix (applied, deliberately narrower than proposed).** `SetProcessDPIAware()`
+is called before any window exists, and `dpi_scale_factor()` /
+`dpi_scale()` scale the six font heights and the initial window size from the
+session DPI.
+
+**Why not per-monitor-v2.** Declaring per-monitor awareness obliges the app to
+handle `WM_DPICHANGED` — rebuilding every font and repositioning every control.
+Declaring it *without* that handler renders worse when the window is dragged to a
+different-DPI monitor, which is a regression on the common two-monitor setup.
+System awareness is sharp on the primary display and never worse than the
+unaware behaviour it replaces. Per-monitor-v2 is E26b, deferred until the layout
+can be resized dynamically and tested on a real display.
 
 ### C9. The Rust GUI leaks GDI objects — **FIXED in Phase 2.3**
 

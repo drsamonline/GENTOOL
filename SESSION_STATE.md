@@ -22,13 +22,22 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
 | Total audit findings | 36 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **Phase 3.1 — UI foundations (E25 done, E26, E27)** |
+| Next batch | **Phase 3.2 — navigation shell (E27, E28)** |
 
 ## The blocking defects, in one line each
 
 1. ~~**The CLI cannot start on any non-Windows platform.**~~ **Fixed in Batch 1.1.**
 2. ~~**`patch-pe` is not atomic.**~~ **Fixed in Batch 1.2.**
 3. ~~**The SHA-256 patch guard is dead code.**~~ **Fixed in Batch 1.2.**
+
+## Phase 3.1 — UI foundations (partial)
+
+| Item | State |
+|---|---|
+| E26 — system DPI awareness + scaled fonts/window | done, verified by `gui-check` |
+| E26b — per-monitor-v2 + `WM_DPICHANGED` | deferred: needs a real display |
+| E27 — `theme.rs` token module | not started (would split the theme across two sources) |
+| E28+ — sidebar, results table, palette | need visual iteration |
 
 ## Phase 2.3 — mutation safety + GUI hygiene (done)
 

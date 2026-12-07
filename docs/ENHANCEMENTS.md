@@ -71,9 +71,14 @@ These are the audit's S1/S2 findings plus the guards that stop them recurring.
 Direction chosen: **keep the single-binary native Win32 shell, restyle it.**
 Full specification in [UI-DESIGN.md](UI-DESIGN.md). These are the build steps.
 
+> **E26 note:** system DPI awareness landed in Phase 3.1 (sharp text, scaled
+> fonts and window). Per-monitor-v2 plus `WM_DPICHANGED` is tracked as **E26b**
+> and needs a real display to verify, because an unhandled `WM_DPICHANGED` is a
+> regression on multi-monitor setups.
+
 | ID | Enhancement | Impact | Effort |
 |---|---|---|---|
-| **E26** | **Per-monitor-v2 DPI awareness.** Manifest with `dpiAwareness = PerMonitorV2`, a `scale(cx)` helper from `GetDpiForWindow`, re-create fonts on `WM_DPICHANGED`. | Sharp text at 125%/150%/200% — the default on modern laptops. | M |
+| **E26 — DONE (system DPI)** | **Per-monitor-v2 DPI awareness.** Manifest with `dpiAwareness = PerMonitorV2`, a `scale(cx)` helper from `GetDpiForWindow`, re-create fonts on `WM_DPICHANGED`. | Sharp text at 125%/150%/200% — the default on modern laptops. | M |
 | **E27** | **`theme.rs` token module.** Colours, spacing, radius, type scale, elevation as named constants; light, dark and system-following variants; accent from `DwmGetColorizationColor` / `UISettings`. | One place to change the look; no more ad-hoc `0x00RRGGBB` in window code. | M |
 | **E28** | **Sidebar navigation.** Five task pages — Scan, Inspect, Patch, Package, Recipes — instead of one form with a combo box. Owner-drawn nav items with a 3 px accent bar on the active page. | The app reads as a product, not a demo harness. | L |
 | **E29** | **Results as a real table.** Sortable `ListView` with severity pills (blocker / major / minor), per-row icon, and a detail pane that explains the finding and offers the remedy command. | The scan result becomes actionable rather than a text log. | L |

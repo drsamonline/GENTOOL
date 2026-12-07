@@ -406,6 +406,19 @@ fn main() {
     let test_mode = std::env::var("GENTOOL_TEST_MODE").is_ok()
         || std::env::var("GUI_TEST_MODE").is_ok();
 
+    // Declare DPI awareness before any window exists. Without it Windows treats
+    // the process as 96 DPI and bitmap-stretches everything, which is why the UI
+    // was blurry at 125% and 150% — the default scaling on most modern laptops.
+    //
+    // System awareness rather than per-monitor-v2 on purpose: per-monitor needs
+    // WM_DPICHANGED handling to rebuild fonts and reposition every control, and
+    // an app that declares it without handling that message renders worse when
+    // dragged between monitors. System awareness is sharp on the primary display
+    // and never worse than before.
+    unsafe {
+        SetProcessDPIAware();
+    }
+
     unsafe {
         let theme = get_theme();
         let class_name = to_wide("GentoolWin32Class");
@@ -432,7 +445,7 @@ fn main() {
             class_name.as_ptr(),
             title.as_ptr(),
             WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-            100, 100, 740, 590,
+            dpi_scale(100), dpi_scale(100), dpi_scale(740), dpi_scale(590),
             0, 0, 0, null_mut(),
         );
         if hwnd == 0 {

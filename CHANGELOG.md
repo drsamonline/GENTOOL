@@ -19,6 +19,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   truth, and a test fails when a new command is left unclassified.
 
 ### Fixed
+- **The desktop GUI is no longer blurry at 125% and 150% (C8).** It never
+  declared DPI awareness, so Windows treated it as 96 DPI and bitmap-stretched
+  the entire window — the default scaling on most modern laptops. It now calls
+  `SetProcessDPIAware()` before creating a window and scales the six font heights
+  and the initial window size from the session DPI.
+
+  System awareness rather than per-monitor-v2 on purpose: per-monitor obliges the
+  app to handle `WM_DPICHANGED`, and declaring it without that handler renders
+  worse when the window moves between monitors. Per-monitor is tracked as E26b.
 - **The published site served the README instead of the landing page.** GitHub
   Pages publishes this repository as *legacy, from `main` /` root*, not from the
   `/docs` artifact, so with no root `index.html` Jekyll rendered `README.md` as

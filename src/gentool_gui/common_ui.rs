@@ -347,6 +347,12 @@ pub struct OPENFILENAMEW {
 #[link(name = "user32")]
 extern "system" {
     pub fn RegisterClassExW(lpwcx: *const WNDCLASSEXW) -> u16;
+    /// System DPI awareness. Declaring it stops Windows bitmap-stretching the
+    /// whole window on a scaled display; `dpi_scale_factor()` then sizes fonts
+    /// and metrics to match. Present since Windows Vista.
+    pub fn SetProcessDPIAware() -> i32;
+    /// Session DPI, Windows 10 1607+. Returns 0 on older builds.
+    pub fn GetDpiForSystem() -> u32;
     pub fn CreateWindowExW(
         dwExStyle: u32, lpClassName: *const u16, lpWindowName: *const u16,
         dwStyle: u32, X: i32, Y: i32, nWidth: i32, nHeight: i32,
@@ -489,6 +495,28 @@ pub struct Win10Theme {
     pub book_text_color: u32,
 }
 
+/// DPI scale factor for this session: 1.0 at 96 DPI, 1.5 at 144 DPI.
+///
+/// The process declares system DPI awareness at startup, so Windows stops
+/// bitmap-stretching the window and these values are the only thing that makes
+/// the UI proportionate. Clamped to 1.0..=3.0 so a bogus reading cannot produce
+/// a zero-sized font.
+pub fn dpi_scale_factor() -> f64 {
+    unsafe {
+        let dpi = GetDpiForSystem();
+        if dpi == 0 {
+            return 1.0;
+        }
+        (dpi as f64 / 96.0).clamp(1.0, 3.0)
+    }
+}
+
+/// Convert a logical pixel value to physical pixels at the session DPI.
+pub fn dpi_scale(logical: i32) -> i32 {
+    let scaled = (logical as f64 * dpi_scale_factor()).round();
+    (scaled as i32).max(1)
+}
+
 impl Drop for Win10Theme {
     /// Release every GDI object the theme owns.
     ///
@@ -557,23 +585,32 @@ impl Win10Theme {
         let georgia = to_wide("Georgia");
 
         unsafe {
+            // Heights are logical and scaled once, here, by the session DPI.
+            // They used to be fixed at -13/-18/-12/-16, so at 125% or 150% the
+            // text was bitmap-stretched and unreadable.
+            let scale = dpi_scale_factor();
+            let h_body = -((13.0 * scale).round() as i32);
+            let h_title = -((18.0 * scale).round() as i32);
+            let h_mono = -((12.0 * scale).round() as i32);
+            let h_book = -((16.0 * scale).round() as i32);
+
             let font_regular = CreateFontW(
-                -13, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, segoe.as_ptr(),
+                h_body, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, segoe.as_ptr(),
             );
             let font_semibold = CreateFontW(
-                -13, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, segoe.as_ptr(),
+                h_body, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, segoe.as_ptr(),
             );
             let font_title = CreateFontW(
-                -18, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, segoe.as_ptr(),
+                h_title, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, segoe.as_ptr(),
             );
             let font_mono = CreateFontW(
-                -12, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, consolas.as_ptr(),
+                h_mono, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, consolas.as_ptr(),
             );
             let font_book = CreateFontW(
-                -16, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, georgia.as_ptr(),
+                h_book, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, georgia.as_ptr(),
             );
             let font_book_bold = CreateFontW(
-                -16, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, georgia.as_ptr(),
+                h_book, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, georgia.as_ptr(),
             );
 
             match id {
