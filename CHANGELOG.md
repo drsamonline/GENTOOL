@@ -149,6 +149,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Added
+- **`MANIFEST.json` on every release (E47).** `tools/make_manifest.py` records the
+  name, size and SHA-256 of every artifact, plus the version, commit and target
+  platform. It is deterministic — sorted, and no wall-clock time unless
+  `--timestamp` is passed — so the manifest itself diffs cleanly between builds.
+  Verification:
+  `sha256sum -c <(jq -r '.artifacts[] | "\(.sha256)  \(.name)"' MANIFEST.json)`
+- **The portable zip is verified reproducible in the release pipeline (E45).**
+  `build_portable_zip.py --verify-reproducible` builds a second archive and fails
+  unless the two are byte-identical. `SOURCE_DATE_EPOCH` is now honoured instead
+  of ignored: the archive carried a hard-coded 1980 timestamp, which was
+  reproducible but told a user nothing about when it was built.
 - **A one-line probable cause from a minidump (E42).** `triage-dump` already
   resolved the faulting module and listed detailed suggestions; it now leads with
   a single verdict, e.g. `Null or near-null pointer write in LegacyApp.exe+0x1100.`

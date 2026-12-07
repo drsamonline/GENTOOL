@@ -58,11 +58,19 @@ jobs:
         run: |
           python -m build --sdist --wheel --outdir dist/pypi
 
-      - name: Build portable zip
+      - name: Build portable zip (reproducible)
         env:
+          # The commit time, so the archive carries a real date and still builds
+          # byte-identically from the same tree.
           SOURCE_DATE_EPOCH: "1704067200"
         run: |
-          python tools/build_portable_zip.py --out dist/portable/gentool-${{ github.ref_name }}-windows-x64.zip
+          python tools/build_portable_zip.py --verify-reproducible --out dist/portable/gentool-${{ github.ref_name }}-windows-x64.zip
+
+      - name: Write release manifest
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          python tools/make_manifest.py --dist dist
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
@@ -71,6 +79,7 @@ jobs:
           path: |
             dist/pypi/*
             dist/portable/*.zip
+            dist/MANIFEST.json
           if-no-files-found: error
 
       # PyPI publishing is deliberately disabled: gentool is a Windows-only
@@ -93,4 +102,5 @@ jobs:
           files: |
             dist/pypi/*
             dist/portable/*.zip
+            dist/MANIFEST.json
           generate_release_notes: true

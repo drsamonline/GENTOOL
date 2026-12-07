@@ -27,6 +27,28 @@ The zip contains the prebuilt native helpers (`wincompat32.dll`,
 compiling. This is the option for the locked-down machine where the broken
 software lives.
 
+### Verify the download
+
+Every release ships a `MANIFEST.json` with the SHA-256 of each artifact:
+
+```powershell
+# PowerShell
+$m = Get-Content MANIFEST.json | ConvertFrom-Json
+$m.artifacts | ForEach-Object {
+  $h = (Get-FileHash $_.name -Algorithm SHA256).Hash.ToLower()
+  "{0}  {1}" -f $(if ($h -eq $_.sha256) { "OK  " } else { "FAIL" }), $_.name
+}
+```
+
+```console
+# bash / WSL
+sha256sum -c <(jq -r '.artifacts[] | "\(.sha256)  \(.name)"' MANIFEST.json)
+```
+
+The archive is reproducible: rebuilding from the same commit produces a
+byte-identical zip, so the hash in the manifest is a property of the source, not
+of the machine that built it.
+
 ---
 
 ## Option 2 — from source

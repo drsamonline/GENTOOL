@@ -111,9 +111,9 @@ Full specification in [UI-DESIGN.md](UI-DESIGN.md). These are the build steps.
 | ID | Enhancement | Impact | Effort |
 |---|---|---|---|
 | **E44** | **Multi-arch stubs.** Compile x86, x64 and arm64 variants of the setup and patch stubs; pick at build time or emit all three with a launcher. | ARM64 Windows is now a real target. | L |
-| **E45** | **Reproducible builds.** `SOURCE_DATE_EPOCH`, fixed zip timestamps and ordering, sorted manifest; `--verify-reproducible` rebuilds and compares hashes. **[fleet]** the `Sorta` and `trestle` repos both make measured, reproducible claims. | Two builds of a tag are byte-identical. | M |
+| **E45 — DONE** | **Reproducible builds.** `SOURCE_DATE_EPOCH`, fixed zip timestamps and ordering, sorted manifest; `--verify-reproducible` rebuilds and compares hashes. **[fleet]** the `Sorta` and `trestle` repos both make measured, reproducible claims. | Two builds of a tag are byte-identical. | M |
 | **E46** | **Installer completeness.** Uninstaller generation, Add/Remove Programs registration, per-user vs per-machine choice, and a `--verify` mode that checks an installed tree against the manifest. | A packaged installer that behaves like an installer. | L |
-| **E47** | **Release manifest.** `MANIFEST.json` at the repository root listing every release artifact with size and SHA-256. **[fleet]** `All4ONE` ships exactly this. | Users can verify a download. | S |
+| **E47 — DONE** | **Release manifest.** `MANIFEST.json` at the repository root listing every release artifact with size and SHA-256. **[fleet]** `All4ONE` ships exactly this. | Users can verify a download. | S |
 | **E48** | **Signing in CI.** Optional `signtool` step on tag, plus `signtool verify /pa` as a gate; fail the release when a signature is missing or invalid. | A release is either signed or it does not ship. | M |
 | **E49** | **PyPI metadata.** Add `[project.urls]` (Homepage, Documentation, Repository, Issues, Changelog), `[project.optional-dependencies].lint`, and a `PROJECT_URLS`-equivalent for the landing page. | The PyPI page stops being a dead end. | S |
 

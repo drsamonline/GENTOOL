@@ -1555,5 +1555,109 @@ class RuntimeCatalogTests(unittest.TestCase):
             self.assertNotIn("Traceback", res.stderr)
 
 
+class ReleaseArtifactTests(unittest.TestCase):
+    """E45 and E47: the archive is reproducible and the manifest is checkable."""
+
+    def _tools(self, name):
+        sys.path.insert(0, str(ROOT / "tools"))
+        try:
+            return __import__(name)
+        finally:
+            sys.path.pop(0)
+
+    def test_portable_zip_is_byte_identical_across_builds(self):
+        zipper = self._tools("build_portable_zip")
+        with tempfile.TemporaryDirectory() as td:
+            first = pathlib.Path(td) / "a.zip"
+            second = pathlib.Path(td) / "b.zip"
+            zipper.build_zip(first)
+            zipper.build_zip(second)
+            self.assertEqual(
+                zipper.sha256_of(first), zipper.sha256_of(second),
+                "the portable zip is not reproducible",
+            )
+
+    def test_source_date_epoch_is_honoured(self):
+        zipper = self._tools("build_portable_zip")
+        import os as _os
+
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "z.zip"
+            previous = _os.environ.get("SOURCE_DATE_EPOCH")
+            _os.environ["SOURCE_DATE_EPOCH"] = "1704067200"   # 2024-01-01T00:00:00Z
+            try:
+                zipper.build_zip(path)
+            finally:
+                if previous is None:
+                    _os.environ.pop("SOURCE_DATE_EPOCH", None)
+                else:
+                    _os.environ["SOURCE_DATE_EPOCH"] = previous
+            import zipfile
+
+            with zipfile.ZipFile(path) as archive:
+                self.assertEqual(archive.infolist()[0].date_time[:3], (2024, 1, 1))
+
+    def test_archive_time_clamps_below_the_zip_epoch(self):
+        zipper = self._tools("build_portable_zip")
+        import os as _os
+
+        previous = _os.environ.get("SOURCE_DATE_EPOCH")
+        _os.environ["SOURCE_DATE_EPOCH"] = "0"   # 1970, before the zip epoch
+        try:
+            self.assertEqual(zipper.archive_time(), zipper.FIXED_TIME)
+        finally:
+            if previous is None:
+                _os.environ.pop("SOURCE_DATE_EPOCH", None)
+            else:
+                _os.environ["SOURCE_DATE_EPOCH"] = previous
+
+    def test_manifest_records_size_and_hash(self):
+        maker = self._tools("make_manifest")
+        with tempfile.TemporaryDirectory() as td:
+            dist = pathlib.Path(td)
+            artifact = dist / "gentool-1.4.0-windows-x64.zip"
+            artifact.write_bytes(b"payload" * 100)
+            expected = maker.sha256_of(artifact)
+            manifest = maker.build_manifest(dist)
+            self.assertEqual(manifest["artifact_count"], 1)
+            entry = manifest["artifacts"][0]
+            self.assertEqual(entry["name"], artifact.name)
+            self.assertEqual(entry["size"], 700)
+            self.assertEqual(entry["sha256"], expected)
+            self.assertEqual(len(entry["sha256"]), 64)
+
+    def test_manifest_is_deterministic_and_skips_itself(self):
+        maker = self._tools("make_manifest")
+        with tempfile.TemporaryDirectory() as td:
+            dist = pathlib.Path(td)
+            (dist / "a.zip").write_bytes(b"a")
+            (dist / "b.whl").write_bytes(b"b")
+            first = maker.build_manifest(dist)
+            (dist / "MANIFEST.json").write_text("{}", encoding="utf-8")
+            second = maker.build_manifest(dist)
+        self.assertEqual(first, second, "manifest changed when its own output appeared")
+        self.assertEqual([a["name"] for a in first["artifacts"]], ["a.zip", "b.whl"])
+
+    def test_manifest_reports_the_platform(self):
+        maker = self._tools("make_manifest")
+        with tempfile.TemporaryDirectory() as td:
+            dist = pathlib.Path(td)
+            (dist / "x.zip").write_bytes(b"x")
+            manifest = maker.build_manifest(dist)
+        self.assertEqual(manifest["platform"], "windows-x64")
+        self.assertEqual(manifest["product"], "gentool")
+        self.assertEqual(manifest["schema_version"], "1.0")
+
+    def test_cli_fails_cleanly_when_there_is_nothing_to_manifest(self):
+        with tempfile.TemporaryDirectory() as td:
+            res = subprocess.run(
+                [sys.executable, str(ROOT / "tools" / "make_manifest.py"), "--dist", td],
+                capture_output=True, text=True,
+            )
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("no release artifacts", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

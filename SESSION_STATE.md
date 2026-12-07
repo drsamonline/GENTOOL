@@ -22,13 +22,21 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
 | Total audit findings | 36 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **Phase 5 — release hardening (E45, E47, E48)** |
+| Next batch | **E48 signing gate in CI · E44 multi-arch stubs** |
 
 ## The blocking defects, in one line each
 
 1. ~~**The CLI cannot start on any non-Windows platform.**~~ **Fixed in Batch 1.1.**
 2. ~~**`patch-pe` is not atomic.**~~ **Fixed in Batch 1.2.**
 3. ~~**The SHA-256 patch guard is dead code.**~~ **Fixed in Batch 1.2.**
+
+## Phase 5 — release hardening (in progress)
+
+| Item | State |
+|---|---|
+| E45 — reproducible zip, verified in CI | done, `--verify-reproducible` |
+| E47 — `MANIFEST.json` with size + SHA-256 | done, 7 tests |
+| E48 — signing gate in CI · E44 multi-arch stubs · E46 installer completeness | pending |
 
 ## Phase 4 — diagnostics depth (in progress)
 
