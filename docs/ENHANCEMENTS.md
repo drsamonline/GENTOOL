@@ -60,9 +60,9 @@ These are the audit's S1/S2 findings plus the guards that stop them recurring.
 | **E20 — DONE** | **Baseline suppression.** `--baseline existing.sarif` marks known findings as `baselineState: unchanged` so a scan reports only what is *new*. | Teams can adopt gentool on a legacy app without drowning. | M |
 | **E21 — DONE** | **Scan diff.** `gentool scan-diff before.json after.json` reports fixed, remaining and newly-introduced findings. | Answers "did my remediation actually work?" — the question the whole tool exists for. | M |
 | **E22 — DONE** | **Self-contained HTML report.** `--format html` writing one offline file with the same CSS-variable design system as the landing page: severity counts, per-file table, dialog findings, filter by severity. **[fleet]** matches the `All4ONE` single-file page approach. | A report you can email to a client, no assets, no network. | M |
-| **E23** | **`--fix` gate.** Every mutating verb gets `--dry-run` (most have it) and one consistent confirmation path; a run that would change anything without `--apply` prints the plan and exits `1`. | No command mutates a binary because you forgot a flag. | S |
-| **E24** | **Signing without `/p` on the command line.** `password_env:` and `password_file:` keys; prefer `/sha1` thumbprint from the store; warn when `/p` is used; document the process-table exposure. | Certificate passwords stop being visible to other local users. | S |
-| **E25** | **`DeleteObject` for the GUI theme.** Implement `Drop for Win10Theme` deleting every `HFONT`/`HBRUSH`; cache one theme per id. | Theme switching stops leaking GDI handles until drawing fails. | S |
+| **E23 — DONE** | **`--fix` gate.** Every mutating verb gets `--dry-run` (most have it) and one consistent confirmation path; a run that would change anything without `--apply` prints the plan and exits `1`. | No command mutates a binary because you forgot a flag. | S |
+| **E24 — DONE** | **Signing without `/p` on the command line.** `password_env:` and `password_file:` keys; prefer `/sha1` thumbprint from the store; warn when `/p` is used; document the process-table exposure. | Certificate passwords stop being visible to other local users. | S |
+| **E25 — DONE** | **`DeleteObject` for the GUI theme.** Implement `Drop for Win10Theme` deleting every `HFONT`/`HBRUSH`; cache one theme per id. | Theme switching stops leaking GDI handles until drawing fails. | S |
 
 ---
 

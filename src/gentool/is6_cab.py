@@ -152,13 +152,21 @@ def extract_is6_cab(
     out_dir: pathlib.Path,
     preserve_existing_prefixes: Tuple[str, ...] = (),
     backup_overwritten: bool = False,
+    dry_run: bool = False,
 ) -> Dict[str, int]:
-    """Extract all verified files from an InstallShield 6 CAB directory."""
-    out_dir.mkdir(parents=True, exist_ok=True)
+    """Extract all verified files from an InstallShield 6 CAB directory.
+
+    ``dry_run`` verifies every entry — decompressing and checking its MD5 — but
+    writes nothing, so the plan can be reviewed before any file is touched.
+    """
+    if not dry_run:
+        # A dry run must not create anything, not even the destination folder.
+        out_dir.mkdir(parents=True, exist_ok=True)
     bak_dir = out_dir / f"_is6_backup_{time.strftime('%Y%m%d_%H%M%S')}"
     written = 0
     skipped = 0
     backed_up = 0
+    would_write = 0
 
     out_root = out_dir.resolve()
     for ent, data in iter_is6_files(disk1_dir):
@@ -183,8 +191,15 @@ def extract_is6_cab(
                 os.chmod(dest, 0o666)
             except OSError:
                 pass
+        if dry_run:
+            would_write += 1
+            continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         atomic_write(dest, data)
         written += 1
 
-    return {"written": written, "skipped": skipped, "backed_up": backed_up}
+    result = {"written": written, "skipped": skipped, "backed_up": backed_up}
+    if dry_run:
+        result["would_write"] = would_write
+        result["dry_run"] = 1
+    return result

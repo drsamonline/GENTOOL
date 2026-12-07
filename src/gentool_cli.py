@@ -112,11 +112,22 @@ def main() -> int:
     p_is6x.add_argument("disk1_dir", type=pathlib.Path)
     p_is6x.add_argument("--out", type=pathlib.Path, required=True)
     p_is6x.add_argument("--backup", action="store_true")
+    p_is6x.add_argument("--dry-run", action="store_true", help="Verify entries and show the plan")
+    p_is6x.add_argument(
+        "--apply",
+        action="store_true",
+        help="Actually extract (without this, the plan is printed and the exit code is 1)",
+    )
 
     p_patch = sub.add_parser("patch-pe", help="Apply or restore a JSON PE patch spec")
     p_patch.add_argument("target_dir", type=pathlib.Path)
     p_patch.add_argument("--spec", type=pathlib.Path)
-    p_patch.add_argument("--dry-run", action="store_true")
+    p_patch.add_argument("--dry-run", action="store_true", help="Show the plan and exit 0")
+    p_patch.add_argument(
+        "--apply",
+        action="store_true",
+        help="Actually write the patched bytes (without this, the plan is printed and the exit code is 1)",
+    )
     p_patch.add_argument("--no-backup", action="store_true")
     p_patch.add_argument("--restore", action="store_true")
 
@@ -353,8 +364,18 @@ def main() -> int:
         return 0
 
     if args.cmd == "is6-extract":
-        res = extract_is6_cab(args.disk1_dir, args.out, backup_overwritten=args.backup)
+        dry = args.dry_run or not args.apply
+        res = extract_is6_cab(
+            args.disk1_dir, args.out,
+            backup_overwritten=args.backup, dry_run=dry,
+        )
         print(json.dumps(res, indent=2))
+        if not args.dry_run and not args.apply:
+            print(
+                "No files written. Re-run with --apply to extract.",
+                file=sys.stderr,
+            )
+            return 1
         return 0
 
     if args.cmd == "patch-pe":
@@ -364,8 +385,18 @@ def main() -> int:
             return 0
         if not args.spec:
             parser.error("patch-pe requires --spec unless --restore is set")
-        res = apply_patch_spec(args.target_dir, args.spec, backup=not args.no_backup, dry_run=args.dry_run)
+        dry = args.dry_run or not args.apply
+        res = apply_patch_spec(
+            args.target_dir, args.spec,
+            backup=not args.no_backup, dry_run=dry,
+        )
         print(json.dumps(res, indent=2))
+        if not args.dry_run and not args.apply:
+            print(
+                "No bytes written. Re-run with --apply to patch.",
+                file=sys.stderr,
+            )
+            return 1
         return 0
 
     if args.cmd == "build-shim":

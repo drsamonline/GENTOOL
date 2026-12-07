@@ -368,14 +368,23 @@ synthesises manifests for other apps), scale every metric through a
 `scale(cx)` helper driven by `GetDpiForWindow`, and re-create fonts on
 `WM_DPICHANGED`.
 
-### C9. The Rust GUI leaks GDI objects
+### C9. The Rust GUI leaks GDI objects — **FIXED in Phase 2.3**
 
 `Win10Theme::for_theme()` creates six fonts and five brushes per call and
 nothing calls `DeleteObject` on them. Switching themes repeatedly leaks until the
 process hits the 10,000-handle GDI limit and stops drawing.
 
-**Fix.** Implement `Drop for Win10Theme` deleting every `HFONT`/`HBRUSH`, and
-cache one theme per id.
+**Fix (applied).** `Drop for Win10Theme` deletes all six fonts and five brushes,
+and `cached_theme(id)` builds each theme at most once.
+
+**Severity corrected:** the audit called this an active leak. It is latent —
+`main.rs` holds the theme in a `OnceLock`, so exactly one is ever built. The
+defect is that `for_theme()` is public and had no owner responsible for freeing
+what it allocates, so the first theme switch would have leaked.
+
+**Verified by a new `gui-check` CI job**, which type-checks the crate with
+`rustc --emit=metadata`. The GUI previously had no CI coverage at all, which is
+why a Rust error could not fail until a release build.
 
 ### C10. 692 lint findings, no lint gate
 

@@ -39,6 +39,7 @@ from gentool import (  # noqa: E402
     pe_patcher,
     report,
     scanner,
+    signing,
     sxs,
 )
 from gentool._win32 import IS_WINDOWS as WIN32_FLAG  # noqa: E402
@@ -986,6 +987,126 @@ class HtmlReportTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("<!doctype html>", res.stdout)
         self.assertIn("gentool compatibility report", res.stdout)
+
+
+class ApplyGateTests(unittest.TestCase):
+    """E23: a verb that overwrites files plans first and needs --apply."""
+
+    def _target(self, root):
+        original = bytes(64)
+        patched = b"\xff" * 8 + bytes(56)
+        (root / "a.bin").write_bytes(original)
+        spec = root / "spec.json"
+        spec.write_text(json.dumps({
+            "a.bin": {
+                "size": 64,
+                "orig_sha256": hashlib.sha256(original).hexdigest(),
+                "patched_sha256": hashlib.sha256(patched).hexdigest(),
+                "regions": [[0, "00" * 8, "ff" * 8]],
+            }
+        }), encoding="utf-8")
+        return spec, original, patched
+
+    def test_without_apply_it_plans_and_exits_one(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            spec, original, _ = self._target(root)
+            res = _run_cli("patch-pe", str(root), "--spec", str(spec))
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            self.assertIn("--apply", res.stderr)
+            self.assertEqual((root / "a.bin").read_bytes(), original)
+
+    def test_with_apply_it_writes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            spec, _, patched = self._target(root)
+            res = _run_cli("patch-pe", str(root), "--spec", str(spec), "--apply")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertEqual((root / "a.bin").read_bytes(), patched)
+
+    def test_explicit_dry_run_exits_zero_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            spec, original, _ = self._target(root)
+            res = _run_cli("patch-pe", str(root), "--spec", str(spec), "--dry-run")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertEqual((root / "a.bin").read_bytes(), original)
+
+    def _empty_is6(self, root):
+        import struct as _struct
+
+        buf = bytearray(0x220)
+        buf[0:4] = b"ISc("
+        _struct.pack_into("<I", buf, 0x0C, 0x100)
+        _struct.pack_into("<20I", buf, 0x100, *([0] * 20))
+        (root / "data1.hdr").write_bytes(bytes(buf))
+        return root
+
+    def test_is6_extract_plans_without_apply(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._empty_is6(pathlib.Path(td))
+            out = root / "out"
+            res = _run_cli("is6-extract", str(root), "--out", str(out))
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            self.assertIn("--apply", res.stderr)
+            self.assertFalse(out.exists())
+
+    def test_is6_extract_applies(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._empty_is6(pathlib.Path(td))
+            out = root / "out"
+            res = _run_cli("is6-extract", str(root), "--out", str(out), "--apply")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+
+class SigningAdvisoryTests(unittest.TestCase):
+    """E24: the /p exposure is stated, and password_env is supported."""
+
+    def test_no_password_is_silent(self):
+        self.assertEqual(signing.password_exposure_warnings({"enabled": True}), [])
+        self.assertEqual(
+            signing.password_exposure_warnings({"enabled": True, "thumbprint": "abc"}), []
+        )
+
+    def test_password_produces_a_warning(self):
+        warnings = signing.password_exposure_warnings({"enabled": True, "password": "x"})
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("/p", warnings[0])
+        self.assertIn("thumbprint", warnings[0])
+
+    def test_password_env_produces_a_warning(self):
+        warnings = signing.password_exposure_warnings(
+            {"enabled": True, "password_env": "CERT_PW"}
+        )
+        self.assertEqual(len(warnings), 1)
+
+    def test_disabled_signing_produces_no_warning(self):
+        self.assertEqual(
+            signing.password_exposure_warnings({"enabled": False, "password": "x"}), []
+        )
+
+    def test_password_env_reads_the_environment(self):
+        import os
+
+        os.environ["GENTOOL_TEST_CERT_PW"] = "hunter2"
+        try:
+            argv = signing.build_sign_command(
+                ["signtool"], pathlib.Path("x.exe"),
+                {"password_env": "GENTOOL_TEST_CERT_PW", "timestamp_url": ""},
+            )
+        finally:
+            del os.environ["GENTOOL_TEST_CERT_PW"]
+        self.assertIn("/p", argv)
+        self.assertEqual(argv[argv.index("/p") + 1], "hunter2")
+        self.assertIn("***", " ".join(signing.redacted(argv)))
+
+    def test_missing_password_env_names_the_variable(self):
+        with self.assertRaises(ValueError) as ctx:
+            signing.build_sign_command(
+                ["signtool"], pathlib.Path("x.exe"),
+                {"password_env": "DEFINITELY_NOT_SET_ANYWHERE"},
+            )
+        self.assertIn("DEFINITELY_NOT_SET_ANYWHERE", str(ctx.exception))
 
 
 if __name__ == "__main__":

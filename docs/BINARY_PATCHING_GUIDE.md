@@ -45,8 +45,12 @@ Patch exact file offsets safely with hash verification, `ReadOnly` attribute cle
 
 ```powershell
 python src\gentool_cli.py patch-pe C:\LegacyApp --spec my_patch_spec.json --dry-run
-python src\gentool_cli.py patch-pe C:\LegacyApp --spec my_patch_spec.json
+python src\gentool_cli.py patch-pe C:\LegacyApp --spec my_patch_spec.json --apply
 ```
+
+`patch-pe` and `is6-extract` overwrite files in a directory you point them at, so
+neither writes anything without `--apply`: without it they validate, print the
+plan and exit `1`. `--dry-run` does the same and exits `0`.
 
 ### Both SHA-256 locks are mandatory
 

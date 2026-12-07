@@ -270,6 +270,8 @@ Extract & MD5-verify InstallShield 6 CABs
 |---|---|
 | `--out` PATH | *(no help in source)* |
 | `--backup` | *(no help in source)* |
+| `--dry-run` | Verify entries and show the plan |
+| `--apply` | Actually extract (without this, the plan is printed and the exit code is 1) |
 
 
 ### `is6-list`
@@ -363,7 +365,8 @@ Apply or restore a JSON PE patch spec
 | Option | Meaning |
 |---|---|
 | `--spec` PATH | *(no help in source)* |
-| `--dry-run` | *(no help in source)* |
+| `--dry-run` | Show the plan and exit 0 |
+| `--apply` | Actually write the patched bytes (without this, the plan is printed and the exit code is 1) |
 | `--no-backup` | *(no help in source)* |
 | `--restore` | *(no help in source)* |
 

@@ -489,6 +489,62 @@ pub struct Win10Theme {
     pub book_text_color: u32,
 }
 
+impl Drop for Win10Theme {
+    /// Release every GDI object the theme owns.
+    ///
+    /// `for_theme()` creates six fonts and five brushes per call and nothing
+    /// freed them, so any code path that built more than one theme leaked until
+    /// the process hit the 10,000-handle GDI limit and stopped drawing. The
+    /// single-theme case in `main.rs` is covered by a `OnceLock` and therefore
+    /// lives for the process lifetime, which is correct; this makes an owned
+    /// `Win10Theme` safe to drop.
+    fn drop(&mut self) {
+        unsafe {
+            for font in [
+                self.font_regular,
+                self.font_semibold,
+                self.font_title,
+                self.font_mono,
+                self.font_book,
+                self.font_book_bold,
+            ] {
+                if font != 0 {
+                    DeleteObject(font);
+                }
+            }
+            for brush in [
+                self.bg_brush,
+                self.header_brush,
+                self.log_bg_brush,
+                self.book_brush,
+                self.aero_bg_brush,
+            ] {
+                if brush != 0 {
+                    DeleteObject(brush);
+                }
+            }
+        }
+    }
+}
+
+/// Return the shared theme for `id`, building it at most once.
+///
+/// `for_theme()` allocates GDI objects on every call, so a caller that switches
+/// themes must not call it in a paint or resize path. Cached themes are leaked
+/// deliberately: they live for the process lifetime, exactly like the single
+/// theme `main.rs` keeps in its `OnceLock`.
+pub fn cached_theme(id: usize) -> &'static Win10Theme {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+
+    static CACHE: OnceLock<Mutex<HashMap<usize, &'static Win10Theme>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut guard = cache.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    guard
+        .entry(id)
+        .or_insert_with(|| Box::leak(Box::new(Win10Theme::for_theme(id))))
+}
+
 impl Win10Theme {
     pub fn init() -> Self {
         Self::for_theme(0)

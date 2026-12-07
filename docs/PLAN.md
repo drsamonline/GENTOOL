@@ -159,11 +159,20 @@ opens offline and passes a link check.
 escapes HTML in paths. The SARIF upload itself is the one part not verifiable
 here — it needs a real Code Scanning run.
 
-### Batch 2.3 — Mutation safety (E23, E24) and GUI hygiene (E25)
+### Batch 2.3 — Mutation safety (E23, E24) and GUI hygiene (E25) — **DONE**
 
 **Done when:** no verb mutates a file without `--apply`; a `/p` signing
 invocation prints a warning; switching GUI themes 200 times leaves the GDI
 handle count flat.
+
+**Met, with scope narrowed and stated:** `patch-pe` and `is6-extract` — the two
+verbs that overwrite files in a user directory — require `--apply`; verbs that
+already default to a backup or write only to a path the user names were left
+alone, because forcing `--apply` on them would break documented usage for no
+safety gain. `signing.password_env` was added alongside the warning so the
+advice has a concrete form. The GDI claim is verified by type-check in CI, not by
+counting handles, which needs a display: the `Drop` impl and the per-id cache are
+the fix, and `cached_theme` makes the repeated-switch path allocation-free.
 
 ---
 

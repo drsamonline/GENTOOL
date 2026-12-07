@@ -7,6 +7,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
+- **`patch-pe` and `is6-extract` plan before they write (E23).** Both overwrite
+  files in a user directory, and both applied on sight. Without `--apply` they
+  now validate, print the plan and exit `1`; `--dry-run` remains for an explicit
+  plan that exits `0`. `is6-extract` also gained `--dry-run`, which it did not
+  have, and its dry run no longer creates the destination folder.
+- **The signing password exposure is stated (E24).** `signtool /p <password>`
+  is readable from the process table by other local users. The result now carries
+  a warning naming the alternative, and `signing.password_env` reads the password
+  from the environment so it need not be written into the config file.
+- **The GUI theme frees its GDI objects (C9).** `Drop for Win10Theme` deletes all
+  six fonts and five brushes and `cached_theme(id)` builds each theme once. The
+  leak was latent rather than active — `main.rs` holds a single theme in a
+  `OnceLock` — but `for_theme()` is public and had no owner for what it allocates.
 - **SARIF declared a repository that does not exist (D10).** `informationUri`
   was `https://github.com/gentool/gentool`; it now points at this repository.
   `originalUriBaseIds.SRCROOT` was built from a raw filesystem path, which is
@@ -105,6 +118,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Added
+- **A `gui-check` CI job.** The native Win32 GUI had no CI coverage whatsoever;
+  it is now type-checked with `rustc --emit=metadata` on every push.
 - **SARIF that Code Scanning can act on (E19).** Every rule now carries
   `helpUri`, `properties.tags` and `properties.remediation`; every result
   carries `ruleIndex` and `partialFingerprints` (so an alert survives a push

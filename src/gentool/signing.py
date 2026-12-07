@@ -14,6 +14,7 @@ unsigned artifact that looks signed.
 from __future__ import annotations
 
 import glob
+import os
 import pathlib
 import shutil
 import subprocess
@@ -78,8 +79,16 @@ def build_sign_command(
     argv = list(command) + ["sign", "/fd", digest]
     if config.get("cert"):
         argv += ["/f", str(config["cert"])]
-    if config.get("password") is not None:
-        argv += ["/p", str(config["password"])]
+    password = config.get("password")
+    if password is None and config.get("password_env"):
+        env_name = str(config["password_env"])
+        password = os.environ.get(env_name)
+        if password is None:
+            raise ValueError(
+                f"signing.password_env names {env_name!r}, which is not set in the environment"
+            )
+    if password is not None:
+        argv += ["/p", str(password)]
     if config.get("thumbprint"):
         argv += ["/sha1", str(config["thumbprint"])]
     if config.get("subject"):
@@ -110,6 +119,26 @@ def redacted(argv: List[str]) -> List[str]:
     return result
 
 
+def password_exposure_warnings(config: Dict[str, Any]) -> List[str]:
+    """Warn when the certificate password would be visible in the process table.
+
+    ``signtool`` takes the password as ``/p <password>``, which any other local
+    user can read from the process list while the command runs. That cannot be
+    avoided when ``/p`` is used, so the only honest thing is to say so and point
+    at the alternative.
+    """
+    if config.get("enabled", True) is False:
+        return []
+    if config.get("password") is None and config.get("password_env") is None:
+        return []
+    return [
+        "certificate password is passed to signtool with /p, which is visible to "
+        "other local users in the process table while it runs; prefer "
+        "signing.thumbprint (/sha1) from the certificate store, or at least "
+        "signing.password_env so it is not written in the config file"
+    ]
+
+
 def _run(argv: List[str], timeout: float) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
@@ -131,6 +160,7 @@ def sign_executable(
     ``password``, ``thumbprint``, ``subject``, ``digest``, ``timestamp_url``,
     ``additional_args`` and ``verify`` (default false).
     """
+    advisories = password_exposure_warnings(config)
     if not config.get("enabled", True):
         return {"signed": False, "reason": "disabled"}
 
@@ -162,10 +192,13 @@ def sign_executable(
             tail = " | ".join(detail[-3:]) if detail else "no output"
             raise RuntimeError(f"signtool verify failed (exit {verify_proc.returncode}): {tail}")
 
-    return {
+    result: Dict[str, Any] = {
         "signed": True,
         "target": str(target),
         "command": planned,
         "verified": verified,
         "bytes": target.stat().st_size,
     }
+    if advisories:
+        result["warnings"] = advisories
+    return result

@@ -59,6 +59,24 @@ jobs:
       - name: Run the platform-independent test suite
         run: python -m pytest tests -q
 
+  gui-check:
+    # Type-checks the native Win32 GUI. It had no CI coverage at all, so a Rust
+    # change could not fail until a release build. --emit=metadata checks the
+    # whole crate without linking.
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check the GUI crate
+        shell: pwsh
+        run: |
+          rustc --edition 2021 --emit=metadata --out-dir "$env:RUNNER_TEMP\guicheck" src\gentool_gui\main.rs
+          if ($LASTEXITCODE -ne 0) { throw "GUI type-check failed" }
+
   windows-build-and-test:
     runs-on: windows-latest
     steps:
