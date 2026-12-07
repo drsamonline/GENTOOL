@@ -358,6 +358,7 @@ class AtomicWriteTests(unittest.TestCase):
             names = sorted(p.name for p in root.iterdir())
             self.assertEqual(names, ["f.bin"])
 
+    @unittest.skipIf(IS_WINDOWS, "Windows has no POSIX permission bits; chmod only sets read-only")
     def test_preserves_mode(self):
         with tempfile.TemporaryDirectory() as td:
             target = pathlib.Path(td) / "f.bin"
