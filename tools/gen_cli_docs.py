@@ -76,6 +76,21 @@ def _load_parser() -> argparse.ArgumentParser:
     return captured["parser"]
 
 
+def _fmt_default(default) -> str:
+    """Render a default value identically on every platform.
+
+    argparse reports a `pathlib.Path` default using the host separator, so the
+    same parser produced `bin/wincompat32.dll` on Linux and `bin\\wincompat32.dll`
+    on Windows — and the staleness test then failed on Windows for a file that was
+    correct on Linux. Generated documentation must not depend on the host.
+    """
+    if isinstance(default, pathlib.PurePath):
+        return str(default).replace("\\", "/")
+    if isinstance(default, str):
+        return default.replace("\\", "/")
+    return str(default)
+
+
 def _option_row(action: argparse.Action) -> str:
     metavar = action.metavar or (
         action.type.__name__.upper() if action.type else action.dest.upper()
@@ -90,7 +105,7 @@ def _option_row(action: argparse.Action) -> str:
 
     default = action.default
     if default not in (None, False, [], "") and not callable(default):
-        spec += f" · default `{default}`"
+        spec += f" · default `{_fmt_default(default)}`"
 
     help_text = (action.help or "").strip()
     if help_text:

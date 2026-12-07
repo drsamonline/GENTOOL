@@ -1183,6 +1183,15 @@ class CliDocsTests(unittest.TestCase):
         self.assertEqual(len(documented), len(set(documented)), "duplicate command heading")
         self.assertEqual(len(documented), 30)
 
+    def test_defaults_render_identically_on_every_platform(self):
+        """A Windows Path default must not produce backslashes in the docs."""
+        generator = self._generator()
+        windows = generator._fmt_default(pathlib.PureWindowsPath("bin/wincompat32.dll"))
+        posix = generator._fmt_default(pathlib.PurePosixPath("bin/wincompat32.dll"))
+        self.assertEqual(windows, "bin/wincompat32.dll")
+        self.assertEqual(windows, posix)
+        self.assertNotIn("\\", windows)
+
     def test_missing_help_is_marked_not_hidden(self):
         text = (ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
         self.assertIn("no help in source", text)

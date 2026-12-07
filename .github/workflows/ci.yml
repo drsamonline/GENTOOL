@@ -20,10 +20,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install ruff
+      - name: Install ruff and the package
         run: |
           python -m pip install --upgrade pip
           pip install "ruff>=0.6"
+          # tools/gen_cli_docs.py imports gentool_cli, which imports pefile.
+          pip install -e .
 
       - name: Lint
         run: ruff check src tools tests
