@@ -701,5 +701,96 @@ class Is6HeaderBoundsTests(unittest.TestCase):
                         self.fail(f"struct.error leaked: {exc}")
 
 
+class PeChecksumTests(unittest.TestCase):
+    """E13: the fast checksum must be identical to the literal algorithm."""
+
+    def _buffer(self, size, e_lfanew, seed):
+        import random
+        import struct as _struct
+
+        rng = random.Random(seed)
+        buf = bytearray(rng.randbytes(size))
+        buf[0:2] = b"MZ"
+        _struct.pack_into("<I", buf, 0x3C, e_lfanew)
+        return bytes(buf)
+
+    def test_matches_the_reference_implementation(self):
+        cases = [
+            (0x100, 0x40), (0x101, 0x40), (0x200, 0x80), (1001, 0x80),
+            (4097, 0x40), (65537, 0x80),
+            # A malformed file can put the checksum field at an odd offset; the
+            # fast path must fall back rather than disagree.
+            (0x200, 0x41), (0x101, 0x81),
+        ]
+        for size, e_lfanew in cases:
+            with self.subTest(size=size, e_lfanew=hex(e_lfanew)):
+                buf = self._buffer(size, e_lfanew, seed=size + e_lfanew)
+                self.assertEqual(
+                    pe_patcher.compute_pe_checksum(buf),
+                    pe_patcher._compute_pe_checksum_slow(buf),
+                )
+
+    def test_rejects_non_pe_input(self):
+        self.assertEqual(pe_patcher.compute_pe_checksum(b""), 0)
+        self.assertEqual(pe_patcher.compute_pe_checksum(b"not a PE" * 100), 0)
+
+    def test_checksum_field_is_excluded_from_its_own_sum(self):
+        buf = bytearray(self._buffer(0x400, 0x40, seed=11))
+        baseline = pe_patcher.compute_pe_checksum(bytes(buf))
+        import struct as _struct
+
+        checksum_off = 0x40 + 24 + 64
+        _struct.pack_into("<I", buf, checksum_off, 0xDEADBEEF)
+        self.assertEqual(pe_patcher.compute_pe_checksum(bytes(buf)), baseline)
+
+    def test_large_buffer_completes_quickly(self):
+        """The literal loop took ~34 s per 100 MB; 2 MB must not take seconds."""
+        import time
+
+        buf = self._buffer(2 * 1024 * 1024, 0x80, seed=3)
+        start = time.monotonic()
+        pe_patcher.compute_pe_checksum(buf)
+        elapsed = time.monotonic() - start
+        self.assertLess(elapsed, 2.0, f"2 MB took {elapsed:.2f}s")
+
+
+class HeaderDiscoveryTests(unittest.TestCase):
+    """E15: e_lfanew may point past the first 4 KiB."""
+
+    def _pe_at(self, path, e_lfanew):
+        import struct as _struct
+
+        buf = bytearray(e_lfanew + 26)
+        buf[0:2] = b"MZ"
+        _struct.pack_into("<I", buf, 0x3C, e_lfanew)
+        buf[e_lfanew : e_lfanew + 4] = b"PE\x00\x00"
+        _struct.pack_into("<H", buf, e_lfanew + 4, 0x014C)
+        _struct.pack_into("<H", buf, e_lfanew + 24, 0x10B)
+        path.write_bytes(bytes(buf))
+        return path
+
+    def test_classifies_past_a_large_dos_stub(self):
+        with tempfile.TemporaryDirectory() as td:
+            for offset in (0x40, 0x80, 0x1000, 0x2000):
+                with self.subTest(e_lfanew=hex(offset)):
+                    path = self._pe_at(pathlib.Path(td) / f"e{offset}.exe", offset)
+                    self.assertEqual(scanner.classify_executable(path), "PE32")
+
+    def test_non_mz_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "x.bin"
+            path.write_bytes(b"PK\x03\x04" + bytes(200))
+            self.assertEqual(scanner.classify_executable(path), "not_mz")
+
+    def test_truncated_after_mz_is_dos(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "x.exe"
+            path.write_bytes(b"MZ" + bytes(62))
+            self.assertEqual(scanner.classify_executable(path), "DOS_MZ")
+
+    def test_unreadable_path_is_reported(self):
+        self.assertEqual(scanner.classify_executable(pathlib.Path("/no/such/file")), "unreadable")
+
+
 if __name__ == "__main__":
     unittest.main()

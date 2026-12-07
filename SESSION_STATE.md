@@ -20,13 +20,23 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
 | Total audit findings | 35 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **Phase 2.1 — performance (E13, E14, E15)** |
+| Next batch | **Phase 2.2 — reports (E19, E20, E21, E22)** |
 
 ## The blocking defects, in one line each
 
 1. ~~**The CLI cannot start on any non-Windows platform.**~~ **Fixed in Batch 1.1.**
 2. ~~**`patch-pe` is not atomic.**~~ **Fixed in Batch 1.2.**
 3. ~~**The SHA-256 patch guard is dead code.**~~ **Fixed in Batch 1.2.**
+
+## Phase 2.1 — performance (done)
+
+| Item | State |
+|---|---|
+| E13 — fast PE checksum | done, 13x measured (20 MB: 8.4 s → 645 ms) |
+| E14 — parse each PE once | done in Batch 1.5 |
+| E15 — follow `e_lfanew` | done, verified at 0x40/0x80/0x1000/0x2000 |
+| New tests | `PeChecksumTests`, `HeaderDiscoveryTests` |
+| Linux suite | **87 passed, 17 skipped** |
 
 ## Batch 1.5 — honest diagnostics (done)
 
@@ -77,7 +87,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | E1 — lazy Windows bindings | done, `src/gentool/_win32.py` |
 | E11 — cross-platform test split | done, `tests/test_pure.py`, 16 skips on non-Windows |
 | E12 — CI lint + test-pure jobs | done, 3 jobs total |
-| Linux suite | **39** (1.1) → **50** (1.2) → **57** (1.3) → **69** (1.4) → **77 passed, 18 skipped** (1.5) |
+| Linux suite | 39 → 50 → 57 → 69 → 78 → **87 passed, 17 skipped** (Phase 2.1) |
 | `ruff check src tools tests` | clean |
 | New findings while fixing | C14 (POSIX path semantics), C15 (GUID width) |
 

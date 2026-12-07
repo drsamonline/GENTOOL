@@ -269,25 +269,32 @@ found or could not be read. The scan also parses each PE once instead of twice.
 
 ## S3 — Moderate
 
-### C1. `compute_pe_checksum` is a pure-Python byte loop
+### C1. `compute_pe_checksum` is a pure-Python byte loop — **FIXED in Phase 2.1**
 
 Measured on this machine: **6.73 s for a 20 MB buffer → ~34 s for a 100 MB
 binary**, per file. `patch-pe` over a directory of large binaries will appear to
 hang.
 
-**Fix.** Sum with `array('H')` / `memoryview.cast('H')` and the carry-fold in a
-`while` over 32-bit words, or `numpy.add.reduce` on `uint16` with overflow
-handling. Expect 50–100×.
+**Fix (applied).** Summed with `array('H')` over a `memoryview` so the addition
+runs in C, with the checksum field's two words subtracted rather than skipped.
+An odd `checksum_off` (impossible in a valid PE) falls back to the literal
+implementation instead of guessing.
 
-### C2. `classify_executable` only reads 4,096 bytes
+**Measured:** 20 MB in **645 ms** against **8,407 ms** for the literal loop —
+13×, so a 100 MB binary drops from ~42 s to ~3.2 s. `PeChecksumTests` asserts
+the two implementations agree on eight buffer shapes including odd offsets, and
+that 2 MB finishes well under 2 s.
+
+### C2. `classify_executable` only reads 4,096 bytes — **FIXED in Phase 2.1**
 
 `e_lfanew` is read from `0x3C` and then the PE signature is looked for at
 `hdr[e_lfanew:...]` inside the same 4,096-byte buffer. A legitimate binary whose
 DOS stub is larger than 4 KB is classified `DOS_MZ`, i.e. reported as a 16-bit
 program.
 
-**Fix.** Read 64 bytes, take `e_lfanew`, then `seek` and read the COFF header at
-that offset.
+**Fix (applied).** 64-byte pre-read for `e_lfanew`, then `seek` and read 26 bytes
+at that offset. Verified with stubs at `0x40`, `0x80`, `0x1000` and `0x2000`; the
+last two were previously reported as 16-bit DOS programs.
 
 ### C3. Leaked file handles — **FIXED in Batch 1.5**
 

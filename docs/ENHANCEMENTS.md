@@ -50,9 +50,9 @@ These are the audit's S1/S2 findings plus the guards that stop them recurring.
 
 | ID | Enhancement | Impact | Effort |
 |---|---|---|---|
-| **E13** | **Fast PE checksum.** `array('H')` / `memoryview.cast('H')` with a 32-bit carry fold, or `numpy.add.reduce` on `uint16`. Target ≥50× on today's 34 s/100 MB. Add a perf regression test. | `patch-pe` on large binaries stops looking hung. | M |
-| **E14** | **Parse each PE once.** In `scan_directory`, parse once and reuse for the MFC check and the `pe_binaries` record. | Roughly halves scan time on MFC-heavy apps. | S |
-| **E15** | **`classify_executable` reads the real header.** 64-byte pre-read for `e_lfanew`, then `seek` to the COFF header. | Large-DOS-stub binaries stop being reported as 16-bit. | S |
+| **E13 — DONE** | **Fast PE checksum.** `array('H')` / `memoryview.cast('H')` with a 32-bit carry fold, or `numpy.add.reduce` on `uint16`. Target ≥50× on today's 34 s/100 MB. Add a perf regression test. | `patch-pe` on large binaries stops looking hung. | M |
+| **E14 — DONE** | **Parse each PE once.** In `scan_directory`, parse once and reuse for the MFC check and the `pe_binaries` record. | Roughly halves scan time on MFC-heavy apps. | S |
+| **E15 — DONE** | **`classify_executable` reads the real header.** 64-byte pre-read for `e_lfanew`, then `seek` to the COFF header. | Large-DOS-stub binaries stop being reported as 16-bit. | S |
 | **E16 — DONE** | **Stale-volume cleanup.** Delete the existing `<stem>.gtpak.*` set before writing new parts; record the part count in the trailer and refuse to run when parts are missing. | Rebuilding an installer stops leaving orphan payloads. | S |
 | **E17 — DONE** | **Exit-code contract.** `0` clean, `1` findings, `2` usage/IO error; document it; `--strict` promotes warnings to findings. | CI can gate on a scan. | S |
 | **E18 — DONE** | **JSON report schema.** Publish `schemas/scan_report.json` and validate output against it in tests. Add `schema_version`. | Downstream tools can rely on the shape; CI can assert on it. | M |

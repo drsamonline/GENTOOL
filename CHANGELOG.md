@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
+- **PE checksum is 13x faster (C1).** The 16-bit carry-folded sum ran one Python
+  loop iteration per two bytes: 8.4 s for 20 MB, so ~42 s for a 100 MB binary and
+  `patch-pe` looked hung. It is now summed with `array('H')` over a `memoryview`,
+  with the checksum field's own two words subtracted. Measured 20 MB in 645 ms;
+  100 MB drops from ~42 s to ~3.2 s. A test asserts the fast path is identical
+  to the literal one, including the odd-offset case where it falls back.
+- **`classify_executable` follows `e_lfanew` (C2).** It read 4 KiB once and looked
+  for the PE signature inside that window, so a legal large DOS stub made a
+  PE32 binary report as a 16-bit DOS program. It now seeks to the real header;
+  verified at offsets 0x40, 0x80, 0x1000 and 0x2000.
 - **Files the scanner cannot read are reported, not swallowed (B7).** Ten broad
   handlers, nine silent, meant a PE that failed to parse simply vanished: the
   scan reported zero risks for a directory containing a binary it could not

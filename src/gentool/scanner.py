@@ -11,28 +11,34 @@ def classify_executable(path: pathlib.Path) -> str:
     """Classify a binary by DOS/NE/PE32/PE32+ header bytes without external deps."""
     try:
         with path.open("rb") as fh:
-            hdr = fh.read(4096)
+            head = fh.read(64)
+            if len(head) < 64 or head[:2] != b"MZ":
+                return "not_mz"
+            # Follow e_lfanew to the real header instead of assuming it lies in
+            # the first 4 KiB: a large DOS stub is legal, and used to make such a
+            # binary report as a 16-bit DOS program.
+            e_lfanew = struct.unpack_from("<I", head, 0x3C)[0]
+            fh.seek(e_lfanew)
+            block = fh.read(26)
     except OSError:
         return "unreadable"
 
-    if len(hdr) < 64 or hdr[:2] != b"MZ":
-        return "not_mz"
+    if len(block) < 4:
+        return "DOS_MZ"
 
-    e_lfanew = struct.unpack_from("<I", hdr, 0x3C)[0]
-    if e_lfanew + 26 <= len(hdr):
-        sig = hdr[e_lfanew : e_lfanew + 4]
-        if sig == b"PE\x00\x00":
-            machine = struct.unpack_from("<H", hdr, e_lfanew + 4)[0]
-            opt_magic = struct.unpack_from("<H", hdr, e_lfanew + 24)[0]
-            if opt_magic == 0x20B or machine == 0x8664:
-                return "PE64"
-            if opt_magic == 0x10B or machine == 0x014C:
-                return "PE32"
-            return f"PE(0x{machine:04x})"
-        if sig[:2] == b"NE":
-            return "NE16"
-        if sig[:2] == b"LE":
-            return "LE_VxD"
+    sig = block[:4]
+    if sig == b"PE\x00\x00" and len(block) >= 26:
+        machine = struct.unpack_from("<H", block, 4)[0]
+        opt_magic = struct.unpack_from("<H", block, 24)[0]
+        if opt_magic == 0x20B or machine == 0x8664:
+            return "PE64"
+        if opt_magic == 0x10B or machine == 0x014C:
+            return "PE32"
+        return f"PE(0x{machine:04x})"
+    if sig[:2] == b"NE":
+        return "NE16"
+    if sig[:2] == b"LE":
+        return "LE_VxD"
     return "DOS_MZ"
 
 
