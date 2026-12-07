@@ -632,13 +632,14 @@ class GentoolCoreTests(unittest.TestCase):
             self.skipTest("Run tools/build_all.ps1 first")
         with tempfile.TemporaryDirectory() as td:
             td_p = pathlib.Path(td)
-            exe = build_broken_win7_test_exe(td_p / "ShortcutApp.exe")
-            lnk = td_p / "Launch Shortcut.lnk"
+            # Resolve once, up front. tempfile can hand back the 8.3 short form
+            # (C:\Users\RUNNER~1\...) while create_shim_shortcut() resolves to the long
+            # form, so mixing the two makes every string comparison below flaky.
+            exe = build_broken_win7_test_exe(td_p / "ShortcutApp.exe").resolve()
+            lnk = (td_p / "Launch Shortcut.lnk").resolve()
             info = shortcut.create_shim_shortcut(exe, out_lnk=lnk, launcher_exe=launcher, shim_dll=shim)
             self.assertTrue(lnk.is_file())
-            # create_shim_shortcut() returns the resolved path, which Windows may
-            # canonicalise to the 8.3 short form (RUNNER~1). Compare like with like.
-            self.assertEqual(pathlib.Path(info["shortcut"]).resolve(), lnk.resolve())
+            self.assertEqual(pathlib.Path(info["shortcut"]).resolve(), lnk)
             self.assertIn("WinCompatLaunch32.exe", info["launcher"])
             self.assertIn("--dll", info["arguments"])
             self.assertIn(str(exe), info["arguments"])
