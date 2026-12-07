@@ -9,7 +9,7 @@ import time
 import zlib
 from dataclasses import dataclass
 from typing import Dict, Iterator, List, Tuple
-from .fsutil import atomic_write
+from .fsutil import atomic_write, make_writable
 
 
 @dataclass
@@ -195,6 +195,8 @@ def extract_is6_cab(
             would_write += 1
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists():
+            make_writable(dest)
         atomic_write(dest, data)
         written += 1
 

@@ -12,7 +12,7 @@ import shutil
 import time
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from .fsutil import atomic_write
+from .fsutil import atomic_write, make_writable
 from .ini_keys import COORD_RE, axis_for, build_matcher
 
 _SECTION_RE = re.compile(r"^\s*\[([^\]]+)\]\s*$")
@@ -118,6 +118,10 @@ def sanitize_ini_file(
         body = newline.join(out_lines)
         if had_trailing_newline:
             body += newline
+        # Legacy installers ship read-only INI files, and os.replace() fails on
+        # Windows when the target is read-only. The pre-atomic implementation did
+        # a chmod here; this restores that behaviour.
+        make_writable(ini_path)
         atomic_write(ini_path, body.encode("latin-1"))
 
     return {

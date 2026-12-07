@@ -1340,6 +1340,21 @@ class IniPreservationTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), original)
             self.assertEqual(path.stat().st_mtime_ns, before)
 
+    def test_read_only_file_is_made_writable(self):
+        """os.replace() fails on Windows when the target is read-only.
+
+        Legacy installers ship read-only INI files. The pre-atomic implementation
+        chmod-ed the target before writing; routing through atomic_write dropped
+        that, and Windows CI caught it. Asserting the mode is the portable proxy:
+        if make_writable ran, the file is writable afterwards.
+        """
+        with tempfile.TemporaryDirectory() as td:
+            path = self._write(td, "ro.ini", b"[W]\r\nLeft=64000\r\n")
+            os.chmod(path, 0o444)
+            ini_sanitizer.sanitize_ini_file(path, backup=False)
+            self.assertTrue(path.stat().st_mode & 0o200, "file left read-only")
+            self.assertIn(b"Left=40", path.read_bytes())
+
     def test_path_replacement_ignores_section_scoping(self):
         """A stale path is stale wherever it appears."""
         with tempfile.TemporaryDirectory() as td:

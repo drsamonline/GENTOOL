@@ -16,7 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
-from .fsutil import atomic_write
+from .fsutil import atomic_write, make_writable
 import re
 from typing import Any, Dict, Iterable, List
 
@@ -355,6 +355,7 @@ def apply_recipe(
         if ini_path.exists() and not force:
             raise FileExistsError(f"{ini_path} already exists (use force to overwrite)")
         if not dry_run:
+            make_writable(ini_path)
             atomic_write(ini_path, text.replace("\n", "\r\n").encode("utf-8"))
         actions.append(
             {
