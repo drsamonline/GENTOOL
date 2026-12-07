@@ -1,116 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="ct cd">
-  <title id="ct">gentool</title>
-  <desc id="cd">gentool — a Windows 10/11 legacy 32-bit compatibility toolkit: scanner, runtime IAT shim, PE patcher, InstallShield 6 extractor and x64 packager, with 30 CLI subcommands and a native Win32 GUI.</desc>
-
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240" role="img" aria-label="GENTOOL — Diagnose, shim, patch and repackage legacy Win32 software — without a debugger, a VM, or a support ticket.">
+  <title>GENTOOL — Diagnose, shim, patch and repackage legacy Win32 software — without a debugger, a VM, or a support ticket.</title>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0D1117"/>
-      <stop offset="55%" stop-color="#111823"/>
-      <stop offset="100%" stop-color="#0B1017"/>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#475569"/>
+      <stop offset="1" stop-color="#94A3B8"/>
     </linearGradient>
-    <radialGradient id="halo" cx="0.18" cy="0.1" r="0.85">
-      <stop offset="0%" stop-color="#4C8DFF" stop-opacity="0.26"/>
-      <stop offset="100%" stop-color="#4C8DFF" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="halo2" cx="0.92" cy="1.05" r="0.7">
-      <stop offset="0%" stop-color="#4FD1C5" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#4FD1C5" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#6BA1FF"/>
-      <stop offset="100%" stop-color="#3B6FE0"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F8FAFC"/>
+      <stop offset="0.62" stop-color="#FFFFFF"/>
     </linearGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0v32" fill="none" stroke="#263141" stroke-opacity="0.55" stroke-width="1"/>
+    <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse">
+      <path d="M 18 0 L 0 0 0 18" fill="none" stroke="#475569" stroke-opacity="0.06" stroke-width="1"/>
     </pattern>
-    <style>
-      .sans { font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif; }
-      .mono { font-family: "Cascadia Mono", Consolas, monospace; }
-    </style>
   </defs>
-
-  <rect width="1200" height="320" fill="url(#bg)"/>
-  <rect width="1200" height="320" fill="url(#grid)"/>
-  <rect width="1200" height="320" fill="url(#halo)"/>
-  <rect width="1200" height="320" fill="url(#halo2)"/>
-  <rect x="0.5" y="0.5" width="1199" height="319" fill="none" stroke="#263141"/>
-
-  <!-- mark -->
-  <g transform="translate(64,56)">
-    <rect width="72" height="72" rx="18" fill="url(#mark)"/>
-    <g fill="none" stroke="#0B1017" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M20 26l8 10-8 10"/>
-      <path d="M40 36h12"/>
-      <path d="M20 56h32"/>
-    </g>
-  </g>
-
-  <!-- wordmark -->
-  <text class="sans" x="160" y="104" font-size="46" font-weight="700" fill="#E6EDF3" letter-spacing="-0.5">gentool</text>
-  <text class="sans" x="160" y="134" font-size="15" fill="#9AA8B8">Windows 10/11 legacy 32-bit compatibility toolkit</text>
-
-  <!-- tagline -->
-  <text class="sans" x="64" y="196" font-size="20" fill="#C9D5E3">Diagnose, shim, patch and repackage legacy Win32 software</text>
-  <text class="sans" x="64" y="224" font-size="20" fill="#C9D5E3">without a debugger, a VM, or a support ticket.</text>
-
-  <!-- chips -->
-  <g class="mono" font-size="12">
-    <rect x="64" y="252" width="118" height="28" rx="14" fill="#16233A" stroke="#33414F"/>
-    <text x="123" y="271" text-anchor="middle" fill="#6BA1FF">30 commands</text>
-
-    <rect x="192" y="252" width="132" height="28" rx="14" fill="#141E2B" stroke="#263141"/>
-    <text x="258" y="271" text-anchor="middle" fill="#9AA8B8">Windows 10 / 11</text>
-
-    <rect x="334" y="252" width="120" height="28" rx="14" fill="#141E2B" stroke="#263141"/>
-    <text x="394" y="271" text-anchor="middle" fill="#9AA8B8">Python 3.10+</text>
-
-    <rect x="464" y="252" width="96" height="28" rx="14" fill="#141E2B" stroke="#263141"/>
-    <text x="512" y="271" text-anchor="middle" fill="#9AA8B8">PE32 / PE32+</text>
-
-    <rect x="570" y="252" width="112" height="28" rx="14" fill="#141E2B" stroke="#263141"/>
-    <text x="626" y="271" text-anchor="middle" fill="#9AA8B8">IS6 CAB</text>
-
-    <rect x="692" y="252" width="128" height="28" rx="14" fill="#141E2B" stroke="#263141"/>
-    <text x="756" y="271" text-anchor="middle" fill="#9AA8B8">native Win32 GUI</text>
-  </g>
-
-  <!-- right: abstract binary repair -->
-  <g transform="translate(884,44)" opacity="0.95">
-    <rect x="0" y="0" width="252" height="176" rx="12" fill="#0E141C" stroke="#263141"/>
-    <rect x="0" y="0" width="252" height="26" rx="12" fill="#131B25"/>
-    <rect x="0" y="14" width="252" height="12" fill="#131B25"/>
-    <line x1="0" y1="26" x2="252" y2="26" stroke="#263141"/>
-    <circle cx="16" cy="13" r="3.5" fill="#F85149" opacity="0.6"/>
-    <circle cx="30" cy="13" r="3.5" fill="#D29922" opacity="0.6"/>
-    <circle cx="44" cy="13" r="3.5" fill="#3FB950" opacity="0.6"/>
-    <text class="mono" x="228" y="17" font-size="9" fill="#6B7A8D" text-anchor="end">app.exe</text>
-
-    <!-- byte rows -->
-    <g class="mono" font-size="9.5">
-      <text x="16" y="52" fill="#3F4C5C">0000</text>
-      <text x="52" y="52" fill="#8FA0B3">4D 5A 90 00 03 00 00 00</text>
-      <text x="16" y="70" fill="#3F4C5C">003C</text>
-      <text x="52" y="70" fill="#8FA0B3">80 00 00 00 0E 1F BA 0E</text>
-
-      <!-- patched region -->
-      <rect x="46" y="80" width="150" height="16" rx="3" fill="#F85149" fill-opacity="0.14" stroke="#F85149" stroke-opacity="0.5"/>
-      <text x="16" y="92" fill="#3F4C5C">01A4</text>
-      <text x="52" y="92" fill="#FF9A93">C0 0F 00 00 00 00 00 00</text>
-
-      <text x="16" y="110" fill="#3F4C5C">0200</text>
-      <text x="52" y="110" fill="#8FA0B3">50 45 00 00 4C 01 05 00</text>
-      <text x="16" y="128" fill="#3F4C5C">0F00</text>
-      <text x="52" y="128" fill="#8FA0B3">0B 01 02 1A 00 08 00 00</text>
-    </g>
-
-    <!-- arrow + fixed -->
-    <path d="M60 148h44" stroke="#33414F" stroke-width="1.5" stroke-dasharray="3 3"/>
-    <path d="M100 144l6 4-6 4" fill="none" stroke="#33414F" stroke-width="1.5"/>
-    <rect x="116" y="138" width="120" height="24" rx="12" fill="#0F2A1B" stroke="#2E6B41"/>
-    <circle cx="132" cy="150" r="4" fill="#3FB950"/>
-    <text class="sans" x="144" y="154" font-size="11" fill="#5FD07A">checksum fixed</text>
-  </g>
-
-  <!-- footer rule -->
-  <line x1="64" y1="296" x2="1136" y2="296" stroke="#263141" stroke-opacity="0.7"/>
+  <rect width="1200" height="240" fill="url(#bg)"/>
+  <rect width="1200" height="240" fill="url(#grid)"/>
+  <rect x="0.5" y="0.5" width="1199" height="239" fill="none" stroke="#475569" stroke-opacity="0.18"/>
+  <rect x="0" y="0" width="9" height="240" fill="url(#g)"/>
+  <path d="M 1120 0 L 1200 0 L 1200 80 Z" fill="url(#g)" fill-opacity="0.14"/>
+  <text x="64" y="52" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="11.5" letter-spacing="2.6" fill="#475569">DRSAMONLINE · OPEN SOURCE</text>
+  <text x="64" y="94" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="40" font-weight="700" letter-spacing="-0.8" fill="#12161E">GENTOOL</text>
+  <text x="64" y="118" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" fill="#5A6473">Diagnose, shim, patch and repackage legacy Win32 software — without a</text><text x="64" y="142" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" fill="#5A6473">debugger, a VM, or a support ticket.</text>
+  <g><rect x="64" y="186" width="75" height="30" rx="15" fill="#F8FAFC" stroke="#475569" stroke-opacity="0.35"/><text x="77" y="206" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="13" fill="#475569">Python</text></g><g><rect x="149" y="186" width="75" height="30" rx="15" fill="#F8FAFC" stroke="#475569" stroke-opacity="0.35"/><text x="162" y="206" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="13" fill="#475569">1 star</text></g><g><rect x="234" y="186" width="83" height="30" rx="15" fill="#F8FAFC" stroke="#475569" stroke-opacity="0.35"/><text x="247" y="206" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="13" fill="#475569">0 forks</text></g><g><rect x="327" y="186" width="108" height="30" rx="15" fill="#F8FAFC" stroke="#475569" stroke-opacity="0.35"/><text x="340" y="206" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="13" fill="#475569">since 2026</text></g>
+  <text x="1136" y="212" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="11" letter-spacing="1.8" fill="#8A93A3">drsamonline</text>
 </svg>

@@ -4,7 +4,7 @@
 
 <!-- visual:start -->
 <p align="center">
-  <img src="assets/readme/card.svg" alt="gentool — a Windows 10/11 legacy 32-bit compatibility toolkit: scanner, runtime IAT shim, PE patcher, InstallShield 6 extractor and x64 packager, with 30 CLI subcommands and a native Win32 GUI." width="100%">
+  <img src="assets/readme/card.svg" alt="GENTOOL — Diagnose, shim, patch and repackage legacy Win32 software — without a debugger, a VM, or a support ticket." width="100%">
 </p>
 <!-- visual:end -->
 
