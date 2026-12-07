@@ -7,6 +7,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
+- **`patch-pe` is now atomic (A2).** It walked the spec file-by-file and wrote
+  each target as it went, so a mismatch on the *n*-th file left files 1..*n*-1
+  rewritten with no rollback — a half-patched application, the worst state for a
+  legacy binary because it can still load and misbehave. `apply_patch_spec()`
+  now validates every file and region first, writes nothing unless the whole
+  spec checks out, and restores already-written files from memory if a write
+  fails.
+- **The SHA-256 patch guard works (A3).** The verification branch was dead: with
+  no `orig_sha256` in the spec, `cur_sha == None` was always false, so the check
+  never ran, and `orig_sha256` was never compared against the file before
+  patching. Both hashes are now mandatory and both are enforced.
+- **Every mutating write is atomic (E8).** New `fsutil.atomic_write()` writes to
+  a temporary file in the same directory, fsyncs, then renames over the target,
+  so an interrupted run cannot truncate a vendor binary. Routed through it:
+  `pe_patcher`, `is6_cab`, `ini_sanitizer`, `manifest`, `sxs`, `recipes`,
+  `cave_builder`, `shim_builder`, `diff_pe` and `packager`.
 - **The CLI now starts on every platform (audit A1, the worst defect in 1.4.0).**
   `shortcut.py` and `ui_verifier.py` called `ctypes.WinDLL` / `ctypes.windll` at
   import time, so `import gentool` and `gentool --version` raised
@@ -38,6 +54,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Added
+- **Portable patcher tests.** `AtomicPatchTests` and `AtomicWriteTests` in
+  `tests/test_pure.py` pin all-or-nothing multi-file patching, the mandatory
+  hashes, path-escape rejection, `already_patched` skipping, dry-run behaviour
+  and the no-temp-file guarantee — on every platform.
 - **`tests/test_pure.py`** — 39 platform-independent tests covering the import
   surface, the lazy DLL bindings, GUID byte layout against `uuid`, Windows path
   semantics for assembly identities, and the `--help` response of all 29

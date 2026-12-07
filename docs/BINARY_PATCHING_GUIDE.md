@@ -32,6 +32,40 @@ python src\gentool_cli.py patch-pe C:\LegacyApp --spec my_patch_spec.json --dry-
 python src\gentool_cli.py patch-pe C:\LegacyApp --spec my_patch_spec.json
 ```
 
+### Both SHA-256 locks are mandatory
+
+Every entry must carry `orig_sha256` and `patched_sha256`. Generate the spec with
+`diff-pe`, which computes both from the two binaries:
+
+```powershell
+python src\gentool_cli.py diff-pe C:\Builds\old.dll C:\Builds\new.dll --out patch_spec.json --name app.dll
+```
+
+A hand-written spec without them is rejected rather than applied blind:
+
+```text
+PatchSpecError: app.dll: 'orig_sha256' is required and must be a 64-character
+SHA-256. Generate the spec with 'gentool diff-pe', which locks both hashes.
+```
+
+`orig_sha256` is checked against the file **before** patching, so a spec built for
+one build cannot be applied to another. `patched_sha256` is checked against the
+result, so a spec that does not actually produce what it claims is refused.
+
+### Applying is all-or-nothing
+
+`patch-pe` works in two phases:
+
+1. **Validate** every file and every region — both hashes, the expected size, the
+   expected original bytes at each offset. Nothing is written.
+2. **Write**, atomically, only when every file passed. Each write goes to a
+   temporary file that is fsynced and renamed over the target, so an interrupted
+   run leaves the old file or the new one, never a truncated one.
+
+If a write still fails (a file lock, a full disk), the files already written are
+restored from memory before the error is raised. A mismatch in the second file of
+a ten-file spec therefore changes nothing at all.
+
 When an instruction operand inside a relocatable DLL/EXE is replaced with an alternate opcode/NOP, any dynamic base relocation pointing inside that patched byte range will corrupt the patched bytes whenever ASLR rebases the module at runtime. Listing those RVA offsets in `clear_reloc_rvas` zeros the corresponding `IMAGE_BASE_RELOCATION` entries automatically.
 
 Roll back at any time:

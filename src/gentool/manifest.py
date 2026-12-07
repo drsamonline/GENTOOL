@@ -14,6 +14,7 @@ Everything here is pure standard library and never mutates the EXE.
 from __future__ import annotations
 
 import pathlib
+from .fsutil import atomic_write
 from xml.sax.saxutils import escape
 
 # Microsoft's documented application-compatibility GUIDs.
@@ -190,7 +191,7 @@ def synthesize_manifest(
 
     written = False
     if not dry_run:
-        out.write_text(xml, encoding="utf-8", newline="\r\n")
+        atomic_write(out, xml.replace("\n", "\r\n").encode("utf-8"))
         written = True
 
     return {

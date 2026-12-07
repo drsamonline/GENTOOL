@@ -497,11 +497,21 @@ class GentoolCoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             tdir = pathlib.Path(td)
             dll = _build_synthetic_pe32_with_reloc(tdir / "chk.dll")
+            # A spec must now carry both SHA-256 locks, so compute the result the
+            # same way the patcher will and record its hash.
+            before = dll.read_bytes()
+            expect = bytearray(before)
+            expect[0x200 : 0x206] = bytes.fromhex("909090909090")
+            pe_patcher.clear_relocations(expect, [0x1002])
+            pe_patcher.update_pe_checksum(expect)
             spec = tdir / "spec.json"
             spec.write_text(
                 json.dumps(
                     {
                         "chk.dll": {
+                            "size": len(before),
+                            "orig_sha256": hashlib.sha256(before).hexdigest(),
+                            "patched_sha256": hashlib.sha256(bytes(expect)).hexdigest(),
                             "update_checksum": True,
                             "clear_reloc_rvas": [0x1002],
                             "regions": [[0x200, "0F8410000000", "909090909090"]],
@@ -667,9 +677,18 @@ class GentoolCoreTests(unittest.TestCase):
             build_broken_win7_test_exe(app_dir / "app.exe")
             (app_dir / "app.ini").write_text("[Win]\nLeft=10000\nPath=C:\\OldRoot\\Data\n", encoding="ascii")
             dll = _build_synthetic_pe32_with_reloc(app_dir / "target.dll")
+            # Both SHA-256 locks are mandatory now (audit E3).
+            dll_before = dll.read_bytes()
+            dll_expect = bytearray(dll_before)
+            dll_expect[0x200 : 0x206] = bytes.fromhex("909090909090")
             spec = td_p / "patch_spec.json"
             spec.write_text(
-                json.dumps({"target.dll": {"regions": [[0x200, "0F8410000000", "909090909090"]]}}),
+                json.dumps({"target.dll": {
+                    "size": len(dll_before),
+                    "orig_sha256": hashlib.sha256(dll_before).hexdigest(),
+                    "patched_sha256": hashlib.sha256(bytes(dll_expect)).hexdigest(),
+                    "regions": [[0x200, "0F8410000000", "909090909090"]],
+                }}),
                 encoding="utf-8",
             )
             profile = {

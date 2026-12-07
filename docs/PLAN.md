@@ -71,13 +71,19 @@ fixtures; the ubuntu CI job is green.
 PE32 fixture returns imports and risk APIs; 39 tests pass and 16 skip on Linux;
 `ruff` is clean; `lint` and `test-pure` jobs added.
 
-### Batch 1.2 — Atomic, verified patching (E2, E3, E8)
+### Batch 1.2 — Atomic, verified patching (E2, E3, E8) — **DONE**
 
 - `atomic_write()` helper; two-phase `apply_patch_spec`; mandatory SHA locks.
 
 **Done when:** the two-file spec from the audit leaves *both* files untouched on
 a mismatch; a spec without `orig_sha256` is rejected with a named error; the
 existing 35 tests still pass plus new tests for both paths.
+
+**Met:** `test_multi_file_spec_is_all_or_nothing` proves both files survive a
+mismatch on the second; `test_missing_hashes_are_rejected` and
+`test_wrong_original_hash_is_rejected` prove the locks are enforced;
+`test_dry_run_writes_nothing` and `test_already_patched_is_skipped` cover the
+other paths. 50 tests pass on Linux.
 
 ### Batch 1.3 — INI correctness (E4, E37-lite)
 

@@ -33,6 +33,7 @@ failed open disables logging for the process instead of raising inside a hook.
 
 import pathlib
 import struct
+from .fsutil import atomic_write
 from typing import Dict, List
 
 
@@ -1456,5 +1457,5 @@ def build_wincompat32_dll(out_path: pathlib.Path) -> pathlib.Path:
     data_sec = bytearray(data_raw)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_bytes(bytes(headers) + bytes(text_sec) + bytes(rdata) + bytes(data_sec))
+    atomic_write(out_path, bytes(headers) + bytes(text_sec) + bytes(rdata) + bytes(data_sec))
     return out_path

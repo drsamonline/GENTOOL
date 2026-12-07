@@ -9,9 +9,13 @@ Every test here is a regression guard for audit findings A1 and C-level
 portability defects.
 """
 
+import hashlib
+import json
+import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import unittest
 import uuid
 
@@ -24,7 +28,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 import gentool  # noqa: E402
-from gentool import manifest, sxs  # noqa: E402
+from gentool import fsutil, manifest, pe_patcher, sxs  # noqa: E402
 from gentool._win32 import IS_WINDOWS as WIN32_FLAG  # noqa: E402
 from gentool._win32 import PORTABLE_COMMANDS, LazyDLL, require_windows  # noqa: E402
 from gentool.shortcut import GUID  # noqa: E402
@@ -193,6 +197,174 @@ class WindowsEntryPointTests(unittest.TestCase):
         with self.assertRaises(RuntimeError) as ctx:
             create_shim_shortcut(pathlib.Path("does-not-matter.exe"))
         self.assertIn("requires Windows", str(ctx.exception))
+
+
+class AtomicPatchTests(unittest.TestCase):
+    """A2 and A3: patching is two-phase, SHA-locked and all-or-nothing.
+
+    These run on every platform because the patcher is pure byte manipulation —
+    the guarantee is not Windows-specific.
+    """
+
+    def _spec(self, root, entries):
+        path = root / "spec.json"
+        path.write_text(json.dumps(entries), encoding="utf-8")
+        return path
+
+    def _entry(self, original: bytes, regions, patched: bytes):
+        return {
+            "size": len(original),
+            "orig_sha256": hashlib.sha256(original).hexdigest(),
+            "patched_sha256": hashlib.sha256(patched).hexdigest(),
+            "regions": regions,
+        }
+
+    def test_multi_file_spec_is_all_or_nothing(self):
+        """A mismatch on the second file must leave the first file untouched."""
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            good_orig = bytes(64)
+            good_new = b"\xff" * 8 + bytes(56)
+            (root / "a.bin").write_bytes(good_orig)
+            (root / "b.bin").write_bytes(bytes(64))
+
+            spec = self._spec(root, {
+                "a.bin": self._entry(good_orig, [[0, "00" * 8, "ff" * 8]], good_new),
+                # b.bin's region claims original bytes that are not there
+                "b.bin": self._entry(
+                    bytes(64), [[0, "11" * 8, "22" * 8]], b"\x22" * 8 + bytes(56)
+                ),
+            })
+
+            with self.assertRaises(pe_patcher.PatchSpecError):
+                pe_patcher.apply_patch_spec(root, spec, backup=False)
+
+            self.assertEqual((root / "a.bin").read_bytes(), good_orig)
+            self.assertEqual((root / "b.bin").read_bytes(), bytes(64))
+
+    def test_missing_hashes_are_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "a.bin").write_bytes(bytes(32))
+            spec = self._spec(root, {"a.bin": {"regions": [[0, "00" * 4, "ff" * 4]]}})
+            with self.assertRaises(pe_patcher.PatchSpecError) as ctx:
+                pe_patcher.apply_patch_spec(root, spec, backup=False)
+            self.assertIn("orig_sha256", str(ctx.exception))
+            self.assertEqual((root / "a.bin").read_bytes(), bytes(32))
+
+    def test_wrong_original_hash_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "a.bin").write_bytes(bytes(32))
+            spec = self._spec(root, {
+                "a.bin": {
+                    "orig_sha256": "0" * 64,
+                    "patched_sha256": "1" * 64,
+                    "regions": [[0, "00" * 4, "ff" * 4]],
+                }
+            })
+            with self.assertRaises(pe_patcher.PatchSpecError) as ctx:
+                pe_patcher.apply_patch_spec(root, spec, backup=False)
+            self.assertIn("not the build this spec describes", str(ctx.exception))
+
+    def test_wrong_patched_hash_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            original = bytes(32)
+            (root / "a.bin").write_bytes(original)
+            spec = self._spec(root, {
+                "a.bin": {
+                    "orig_sha256": hashlib.sha256(original).hexdigest(),
+                    "patched_sha256": "2" * 64,
+                    "regions": [[0, "00" * 4, "ff" * 4]],
+                }
+            })
+            with self.assertRaises(pe_patcher.PatchApplyError):
+                pe_patcher.apply_patch_spec(root, spec, backup=False)
+            self.assertEqual((root / "a.bin").read_bytes(), original)
+
+    def test_path_escape_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td) / "target"
+            root.mkdir()
+            (root / "a.bin").write_bytes(bytes(32))
+            spec = self._spec(root, {"../outside.bin": {
+                "orig_sha256": "0" * 64, "patched_sha256": "1" * 64,
+                "regions": [[0, "00", "ff"]],
+            }})
+            with self.assertRaises(pe_patcher.PatchSpecError):
+                pe_patcher.apply_patch_spec(root, spec, backup=False)
+
+    def test_happy_path_writes_and_backs_up(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            original = bytes(32)
+            patched = b"\xff" * 4 + bytes(28)
+            (root / "a.bin").write_bytes(original)
+            spec = self._spec(root, {
+                "a.bin": self._entry(original, [[0, "00" * 4, "ff" * 4]], patched),
+            })
+            result = pe_patcher.apply_patch_spec(root, spec, backup=True)
+            self.assertEqual((root / "a.bin").read_bytes(), patched)
+            self.assertEqual(result["results"][0]["status"], "patched")
+            self.assertIsNotNone(result["backup_dir"])
+            backups = list(pathlib.Path(result["backup_dir"]).rglob("a.bin"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_bytes(), original)
+
+    def test_dry_run_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            original = bytes(32)
+            patched = b"\xff" * 4 + bytes(28)
+            (root / "a.bin").write_bytes(original)
+            spec = self._spec(root, {
+                "a.bin": self._entry(original, [[0, "00" * 4, "ff" * 4]], patched),
+            })
+            result = pe_patcher.apply_patch_spec(root, spec, dry_run=True)
+            self.assertEqual(result["results"][0]["status"], "dry_run")
+            self.assertEqual((root / "a.bin").read_bytes(), original)
+            self.assertIsNone(result["backup_dir"])
+
+    def test_already_patched_is_skipped(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            original = bytes(32)
+            patched = b"\xff" * 4 + bytes(28)
+            (root / "a.bin").write_bytes(patched)  # already in the patched state
+            spec = self._spec(root, {
+                "a.bin": self._entry(original, [[0, "00" * 4, "ff" * 4]], patched),
+            })
+            result = pe_patcher.apply_patch_spec(root, spec, backup=False)
+            self.assertEqual(result["results"][0]["status"], "already_patched")
+            self.assertEqual((root / "a.bin").read_bytes(), patched)
+
+
+class AtomicWriteTests(unittest.TestCase):
+    """E8: a write must never expose a partial file."""
+
+    def test_writes_and_replaces(self):
+        with tempfile.TemporaryDirectory() as td:
+            target = pathlib.Path(td) / "f.bin"
+            fsutil.atomic_write(target, b"one")
+            self.assertEqual(target.read_bytes(), b"one")
+            fsutil.atomic_write(target, b"two")
+            self.assertEqual(target.read_bytes(), b"two")
+
+    def test_leaves_no_temporary_files(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            fsutil.atomic_write(root / "f.bin", b"payload")
+            names = sorted(p.name for p in root.iterdir())
+            self.assertEqual(names, ["f.bin"])
+
+    def test_preserves_mode(self):
+        with tempfile.TemporaryDirectory() as td:
+            target = pathlib.Path(td) / "f.bin"
+            target.write_bytes(b"old")
+            os.chmod(target, 0o640)
+            fsutil.atomic_write(target, b"new")
+            self.assertEqual(target.stat().st_mode & 0o777, 0o640)
 
 
 if __name__ == "__main__":

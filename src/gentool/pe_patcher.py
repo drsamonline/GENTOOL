@@ -9,6 +9,8 @@ import struct
 import time
 from typing import Dict, Iterable, List, Set
 
+from .fsutil import atomic_write, make_writable
+
 
 def compute_pe_checksum(buf: bytes) -> int:
     """Compute standard Windows PE CheckSum (16-bit carry-folded sum + file length)."""
@@ -98,74 +100,176 @@ def clear_relocations(buf: bytearray, target_rvas: Iterable[int]) -> List[str]:
     return cleared
 
 
+class PatchSpecError(ValueError):
+    """The patch specification is malformed, or does not describe these files."""
+
+
+class PatchApplyError(RuntimeError):
+    """Applying a validated specification failed; changes were rolled back."""
+
+
+_REQUIRED_HASH_KEYS = ("orig_sha256", "patched_sha256")
+
+
+def _validate_entry(rel_file: str, info: object, target_root: pathlib.Path) -> Dict[str, object]:
+    """Resolve one spec entry and check it against the file on disk.
+
+    Returns a plan record. Raises before anything is written, so a specification
+    that is wrong about any file leaves every file untouched.
+    """
+    if not isinstance(info, dict):
+        raise PatchSpecError(f"{rel_file}: entry must be a JSON object")
+
+    fp = (target_root / rel_file).resolve()
+    if not fp.is_relative_to(target_root) or fp == target_root:
+        raise PatchSpecError(f"{rel_file}: path escapes the target directory")
+    if not fp.is_file():
+        raise FileNotFoundError(f"Target file missing: {fp}")
+
+    for key in _REQUIRED_HASH_KEYS:
+        value = info.get(key)
+        if not isinstance(value, str) or len(value) != 64:
+            raise PatchSpecError(
+                f"{rel_file}: '{key}' is required and must be a 64-character SHA-256. "
+                "Generate the spec with 'gentool diff-pe', which locks both hashes."
+            )
+
+    regions = info.get("regions")
+    if not isinstance(regions, list) or not regions:
+        raise PatchSpecError(f"{rel_file}: 'regions' must be a non-empty list")
+
+    original = fp.read_bytes()
+    original_sha = hashlib.sha256(original).hexdigest()
+    orig_expected = str(info["orig_sha256"]).lower()
+    patched_expected = str(info["patched_sha256"]).lower()
+
+    if original_sha == patched_expected:
+        return {"rel": rel_file, "path": fp, "status": "already_patched",
+                "original": original, "patched": original, "regions": 0, "cleared": []}
+
+    if original_sha != orig_expected:
+        raise PatchSpecError(
+            f"{rel_file}: file is not the build this spec describes "
+            f"(expected orig_sha256 {orig_expected[:16]}..., found {original_sha[:16]}...)"
+        )
+
+    expected_size = info.get("size")
+    if expected_size is not None and len(original) != int(expected_size):
+        raise PatchSpecError(
+            f"{rel_file}: size {len(original)} != expected {expected_size}"
+        )
+
+    buf = bytearray(original)
+    for region in regions:
+        if not isinstance(region, (list, tuple)) or len(region) != 3:
+            raise PatchSpecError(f"{rel_file}: each region must be [offset, original_hex, patch_hex]")
+        off, orig_hex, patch_hex = region
+        ob = bytes.fromhex(str(orig_hex))
+        pb = bytes.fromhex(str(patch_hex))
+        if len(ob) != len(pb):
+            raise PatchSpecError(f"{rel_file}: patch length mismatch at 0x{int(off):x}")
+        if off < 0 or off + len(ob) > len(buf):
+            raise PatchSpecError(f"{rel_file}: region at 0x{int(off):x} runs past the end of the file")
+        if buf[off : off + len(ob)] != ob:
+            raise PatchSpecError(
+                f"{rel_file}: bytes at 0x{int(off):x} do not match the expected original bytes"
+            )
+        buf[off : off + len(pb)] = pb
+
+    cleared = clear_relocations(buf, info.get("clear_reloc_rvas", []))
+    if info.get("update_checksum", False):
+        update_pe_checksum(buf)
+
+    patched = bytes(buf)
+    new_sha = hashlib.sha256(patched).hexdigest()
+    if new_sha != patched_expected:
+        raise PatchApplyError(
+            f"{rel_file}: applying this spec produced {new_sha[:16]}..., "
+            f"but the spec promises {patched_expected[:16]}..."
+        )
+
+    return {"rel": rel_file, "path": fp, "status": "patched", "original": original,
+            "patched": patched, "regions": len(regions), "cleared": cleared}
+
+
 def apply_patch_spec(
     target_dir: pathlib.Path,
     spec_path: pathlib.Path,
     backup: bool = True,
     dry_run: bool = False,
 ) -> Dict[str, object]:
-    """Apply a JSON PE patch specification to binaries inside target_dir."""
-    spec = json.loads(spec_path.read_text(encoding="utf-8"))
-    target_root = target_dir.resolve()
+    """Apply a JSON PE patch specification to binaries inside ``target_dir``.
+
+    Two phases, so a bad spec can never leave a half-patched application:
+
+    1. **Validate** every file and every region against the file on disk,
+       checking both SHA-256 locks and the expected original bytes. Nothing is
+       written in this phase.
+    2. **Write**, atomically, only if phase 1 passed for every file. If a write
+       still fails (a lock, a full disk), the files already written are restored
+       from the copies held in memory before the error is re-raised.
+    """
+    try:
+        spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise PatchSpecError(f"{spec_path}: not valid JSON ({exc})") from None
+    if not isinstance(spec, dict) or not spec:
+        raise PatchSpecError(f"{spec_path}: spec must be a non-empty JSON object")
+
+    target_root = pathlib.Path(target_dir).resolve()
+    if not target_root.is_dir():
+        raise NotADirectoryError(f"Target directory not found: {target_root}")
+
+    # ---- phase 1: validate everything, write nothing ----
+    plan = [_validate_entry(rel, info, target_root) for rel, info in spec.items()]
+    pending = [item for item in plan if item["status"] == "patched"]
+
+    def _summary(item: Dict[str, object], status: str) -> Dict[str, object]:
+        record = {
+            "file": item["rel"],
+            "status": status,
+            "regions": item["regions"],
+            "cleared_relocs": item["cleared"],
+            "sha256": hashlib.sha256(item["patched"]).hexdigest()[:16],
+        }
+        return record
+
+    results = [_summary(item, "already_patched") for item in plan if item["status"] != "patched"]
+
+    if dry_run:
+        results.extend(_summary(item, "dry_run") for item in pending)
+        return {"results": results, "backup_dir": None, "dry_run": True}
+
+    # ---- phase 2: write, atomically, with rollback ----
     bak_dir = target_root / f"_gentool_backup_{time.strftime('%Y%m%d_%H%M%S')}"
-    results = []
-
-    for rel_file, info in spec.items():
-        fp = (target_root / rel_file).resolve()
-        if not fp.is_relative_to(target_root) or fp == target_root:
-            raise ValueError(f"Unsafe target file path escapes target_dir: {rel_file}")
-        if not fp.is_file():
-            raise FileNotFoundError(f"Target file missing: {fp}")
-        cur = fp.read_bytes()
-        cur_sha = hashlib.sha256(cur).hexdigest()
-        expected_patched = info.get("patched_sha256", "")
-        if expected_patched and cur_sha == expected_patched:
-            results.append({"file": rel_file, "status": "already_patched", "sha256": cur_sha[:16]})
-            continue
-
-        expected_size = info.get("size")
-        if expected_size is not None and len(cur) != expected_size:
-            raise RuntimeError(f"{rel_file} size {len(cur)} != expected {expected_size}")
-
-        buf = bytearray(cur)
-        for off, orig_hex, patch_hex in info["regions"]:
-            ob = bytes.fromhex(orig_hex)
-            pb = bytes.fromhex(patch_hex)
-            if len(ob) != len(pb):
-                raise ValueError(f"Patch length mismatch at 0x{off:x} in {rel_file}")
-            if buf[off : off + len(ob)] != ob:
-                raise RuntimeError(f"{rel_file} bytes at 0x{off:x} do not match expected original bytes")
-            buf[off : off + len(pb)] = pb
-
-        cleared = clear_relocations(buf, info.get("clear_reloc_rvas", []))
-        if info.get("update_checksum", False):
-            update_pe_checksum(buf)
-        new_sha = hashlib.sha256(bytes(buf)).hexdigest()
-        if expected_patched and cur_sha == info.get("orig_sha256") and new_sha != expected_patched:
-            raise AssertionError(f"Post-patch SHA mismatch for {rel_file}: {new_sha}")
-
-        if not dry_run:
+    written: List[Dict[str, object]] = []
+    try:
+        for item in pending:
+            fp = item["path"]
             if backup:
-                bp = bak_dir / rel_file
+                bp = bak_dir / item["rel"]
                 bp.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(fp, bp)
+            make_writable(fp)
+            atomic_write(fp, item["patched"])
+            written.append(item)
+    except BaseException as exc:
+        for item in reversed(written):
             try:
-                os.chmod(fp, 0o666)
+                atomic_write(item["path"], item["original"])
             except OSError:
                 pass
-            fp.write_bytes(bytes(buf))
+        if isinstance(exc, (PatchSpecError, PatchApplyError)):
+            raise
+        raise PatchApplyError(
+            f"Writing {len(written)} file(s) failed; those writes were rolled back: {exc}"
+        ) from exc
 
-        results.append(
-            {
-                "file": rel_file,
-                "status": "dry_run" if dry_run else "patched",
-                "regions": len(info["regions"]),
-                "cleared_relocs": cleared,
-                "sha256": new_sha[:16],
-            }
-        )
-
-    return {"results": results, "backup_dir": str(bak_dir) if (backup and not dry_run and bak_dir.exists()) else None}
+    results.extend(_summary(item, "patched") for item in pending)
+    return {
+        "results": results,
+        "backup_dir": str(bak_dir) if (backup and bak_dir.exists()) else None,
+    }
 
 
 def restore_backup(target_dir: pathlib.Path) -> List[str]:

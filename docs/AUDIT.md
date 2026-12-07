@@ -79,7 +79,7 @@ Verified on Linux: `gentool --version` → `gentool 1.4.0`, rc=0; all 29
 subcommands answer `--help`; a real `scan` of a PE32 fixture returns imports,
 risk APIs and INI keys. `tests/test_pure.py` now guards the whole surface.
 
-### A2. `patch-pe` is not atomic and leaves a half-patched application
+### A2. `patch-pe` is not atomic and leaves a half-patched application — **FIXED in Batch 1.2**
 
 `apply_patch_spec()` walks the spec file-by-file and writes each target as it
 goes. A mismatch on the *n*-th file aborts the run with files 1..*n*-1 already
@@ -102,12 +102,14 @@ The module docstring claims *"Generic PE32/PE32+ binary patch engine with
 one — it may still load and misbehave rather than fail cleanly, which is the
 hardest class of bug to diagnose.
 
-**Fix.** Two-phase commit: validate every region of every file first (bytes,
-size, SHA), then write. On any validation failure, write nothing. Keep the
-backup directory creation before the first write, and wrap the write phase so a
-mid-write `OSError` restores what was already written.
+**Fix (applied).** Two-phase commit in `apply_patch_spec()`: `_validate_entry()`
+checks every file and every region — both hashes, size, and the expected original
+bytes — and returns a plan; nothing is written until the whole plan validates.
+The write phase uses `fsutil.atomic_write()` and restores already-written files
+from memory if a write fails. Guarded by `AtomicPatchTests` in
+`tests/test_pure.py`, which runs on every platform.
 
-### A3. The SHA-256 guard on patching is dead code
+### A3. The SHA-256 guard on patching is dead code — **FIXED in Batch 1.2**
 
 ```python
 if expected_patched and cur_sha == info.get("orig_sha256") and new_sha != expected_patched:
@@ -125,9 +127,11 @@ had nothing to do with the expected build, with no error.
 **Impact.** The SHA-256 lock that the README advertises ("SHA-256-locked patch
 spec") is optional in a way that is invisible to the user.
 
-**Fix.** Require `orig_sha256` for every entry; hard-fail when absent, when it
-does not match the file on disk, or when the result does not match
-`patched_sha256`.
+**Fix (applied).** `orig_sha256` and `patched_sha256` are required for every
+entry (`PatchSpecError` otherwise); `orig_sha256` is verified against the file
+before patching; `patched_sha256` is verified against the result
+(`PatchApplyError`). `diff-pe` already emitted both, so generated specs are
+unaffected — only hand-written unlocked specs are now refused.
 
 ---
 

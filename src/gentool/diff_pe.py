@@ -9,6 +9,7 @@ import struct
 from typing import Dict, List, Optional
 
 import pefile
+from .fsutil import atomic_write
 
 
 def _is_pe(data: bytes) -> bool:
@@ -89,7 +90,7 @@ def write_patch_spec(
 ) -> Dict[str, object]:
     spec = diff_files(old_path, new_path, rel_name=rel_name)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
+    atomic_write(out_path, (json.dumps(spec, indent=2) + "\n").encode("utf-8"))
     entry = next(iter(spec.values()))
     return {
         "out": str(out_path),

@@ -13,6 +13,7 @@ import struct
 from typing import Dict, List, Optional
 
 import pefile
+from .fsutil import atomic_write
 
 from .pe_patcher import update_pe_checksum
 
@@ -111,7 +112,7 @@ def inject_code_cave(
     raw[off : off + len(code)] = code
     checksum = update_pe_checksum(raw)
     dest = out_path or path
-    dest.write_bytes(bytes(raw))
+    atomic_write(dest, bytes(raw))
     return {
         "file": str(dest),
         "rva": hex(int(chosen["rva"])),
@@ -202,7 +203,7 @@ def patch_dialog_style(
         raise ValueError(f"Dialog resource not found: {resource}")
     checksum = update_pe_checksum(raw)
     dest = out_path or path
-    dest.write_bytes(bytes(raw))
+    atomic_write(dest, bytes(raw))
     return {
         "file": str(dest),
         "patched": patched,

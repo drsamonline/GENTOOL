@@ -6,6 +6,7 @@ import re
 import shutil
 import time
 from typing import Dict, List, Tuple
+from .fsutil import atomic_write
 
 COORD_RE = re.compile(
     r"^([A-Za-z0-9_.\-]*(?:Hor|Vert|Left|Top|PosX|PosY|X|Y))\s*=\s*(-?\d+)\s*$",
@@ -65,7 +66,7 @@ def sanitize_ini_file(
             os.chmod(ini_path, 0o666)
         except OSError:
             pass
-        ini_path.write_text("\r\n".join(out_lines) + "\r\n", encoding="latin-1")
+        atomic_write(ini_path, ("\r\n".join(out_lines) + "\r\n").encode("latin-1"))
 
     return {
         "file": str(ini_path),

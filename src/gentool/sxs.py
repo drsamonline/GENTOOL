@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import pathlib
+from .fsutil import atomic_write
 import re
 import struct
 import xml.etree.ElementTree as ET
@@ -442,7 +443,7 @@ def write_sxs_manifest(
 
     written = False
     if not dry_run:
-        out.write_text(xml, encoding="utf-8", newline="\r\n")
+        atomic_write(out, xml.replace("\n", "\r\n").encode("utf-8"))
         written = True
 
     return {

@@ -12,6 +12,7 @@ import zipfile
 from typing import Dict, List
 
 from .signing import sign_executable
+from .fsutil import atomic_write
 
 CSC_X64 = pathlib.Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
 
@@ -56,7 +57,7 @@ def _write_volumes(payload: bytes, out_exe: pathlib.Path, split_size: int) -> Li
     volumes: List[str] = []
     for idx in range(0, len(payload), split_size):
         part = base.parent / f"{base.name}.gtpak.{idx // split_size + 1:03d}"
-        part.write_bytes(payload[idx : idx + split_size])
+        atomic_write(part, payload[idx : idx + split_size])
         volumes.append(str(part))
     return volumes
 
