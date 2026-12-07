@@ -35,9 +35,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   adopted deliberately.
 
 ### Fixed
-- Nothing in this release; the audit's three blocking defects are scheduled for
-  Batches 1.1 and 1.2. This entry exists so the gap is not mistaken for
-  completeness.
+- **`test_15_create_shim_shortcut`**: compared the resolved path returned by
+  `create_shim_shortcut()` against a raw path, so it failed whenever Windows
+  canonicalised the temp directory to its 8.3 short form (`RUNNER~1`). Both
+  sides are now resolved before comparison (audit finding C12).
+- **`test_25_shim_toggle_flags_env_and_ini`**: asserted that the baseline screen
+  metrics differ from 1024x768, which cannot hold on a GitHub Actions Windows
+  runner whose display *is* 1024x768. The unprovable negative assertion is gone;
+  the positive clamp assertion that follows it still covers the shim (C13).
+
+Both were found by the first Windows CI run, which had never executed because
+the repository had never been pushed. The three blocking defects remain and are
+scheduled for Batches 1.1 and 1.2.
 
 ## [1.4.0] - 2026-11-30
 

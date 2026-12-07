@@ -18,7 +18,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Version | 1.4.0 |
 | Phases 1–4 (ROADMAP.md) | Delivered |
 | Blocking defects | **3** — see [docs/AUDIT.md](docs/AUDIT.md) |
-| Total audit findings | 30 |
+| Total audit findings | 32 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
 | Next batch | **1.1 — cross-platform import (E1, E11, E12)** |
 
@@ -42,6 +42,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | `docs/CLI.md` | 29 commands generated from the argparse tree |
 | Licence consistency | `LICENSE`, `pyproject.toml`, README badge, landing page, footer |
 | `tools/check_repo.py` | passes — the CLI-claim check needs the Windows ctypes surface, so it was run with a shim (see note) |
+| First Windows CI run | **35 tests, 2 failures** — found two test defects (C12, C13) that had been invisible while the repository was empty. Both fixed in Batch 0. |
 
 > Note: `check_repo.py`'s `check_documented_cli_claims()` spawns
 > `python src/gentool_cli.py <cmd> --help` in a child process, which cannot

@@ -28,9 +28,9 @@ find is not an audit.
 |---|---|
 | S1 — Blocking | 3 |
 | S2 — Major | 7 |
-| S3 — Moderate | 11 |
+| S3 — Moderate | 13 |
 | S4 — Minor | 9 |
-| **Total** | **30** |
+| **Total** | **32** |
 
 The headline: **the toolkit works on the machine it was built on and nowhere
 else, and its most destructive verb (patch-pe) is not atomic.** Both are fixable
@@ -368,6 +368,53 @@ have caught it on the first push.
 **Fix.** Add a `lint` job (ubuntu) and a `test-pure` job (ubuntu, 3.10–3.13)
 that runs only the platform-independent tests, keeping the Windows job for the
 shim/launcher/live-UI tests.
+
+### C12. `test_15_create_shim_shortcut` compares a resolved path to a raw one
+
+`create_shim_shortcut()` calls `out_lnk.resolve()`, and on Windows `resolve()`
+can canonicalise a temporary path to its 8.3 short form. The test then compared
+that value against the raw path:
+
+```python
+self.assertEqual(info["shortcut"], str(lnk))
+```
+
+On a GitHub Actions runner this fails:
+
+```text
+AssertionError: 'C:\Users\runneradmin\...\Launch Shortcut.lnk'
+             != 'C:\Users\RUNNER~1\...\Launch Shortcut.lnk'
+```
+
+**Impact.** CI is red on every push. It was never visible before, because the
+repository had never been pushed and CI had never run.
+
+**Fix applied in Batch 0.** Compare like with like —
+`pathlib.Path(info["shortcut"]).resolve() == lnk.resolve()` — which keeps the
+assertion's intent. The underlying wart, that a reported path can come back in
+8.3 form, is left as a UI-polish item.
+
+### C13. `test_25_shim_toggle_flags_env_and_ini` assumes the runner screen is not 1024×768
+
+```python
+self.assertNotEqual((baseline[2], baseline[3]), (1024, 768))
+```
+
+The test wanted to prove that the `ScreenMetrics=1` shim *changes* the reported
+resolution. But a GitHub Actions Windows runner's display **is** 1024×768, so the
+baseline already equals the clamp target:
+
+```text
+AssertionError: (1024, 768) == (1024, 768)
+```
+
+**Impact.** Same as C12 — a permanently red CI, invisible until the repo was
+pushed.
+
+**Fix applied in Batch 0.** Drop the unprovable negative assertion and rely on
+the positive one that follows it (`metrics == (1024, 768)` after
+`ScreenMetrics=1`), with a comment explaining why. The shim's behaviour is still
+covered; only an assertion that cannot hold on a 1024×768 host is gone.
 
 ---
 

@@ -636,7 +636,9 @@ class GentoolCoreTests(unittest.TestCase):
             lnk = td_p / "Launch Shortcut.lnk"
             info = shortcut.create_shim_shortcut(exe, out_lnk=lnk, launcher_exe=launcher, shim_dll=shim)
             self.assertTrue(lnk.is_file())
-            self.assertEqual(info["shortcut"], str(lnk))
+            # create_shim_shortcut() returns the resolved path, which Windows may
+            # canonicalise to the 8.3 short form (RUNNER~1). Compare like with like.
+            self.assertEqual(pathlib.Path(info["shortcut"]).resolve(), lnk.resolve())
             self.assertIn("WinCompatLaunch32.exe", info["launcher"])
             self.assertIn("--dll", info["arguments"])
             self.assertIn(str(exe), info["arguments"])
@@ -1141,7 +1143,9 @@ class GentoolCoreTests(unittest.TestCase):
                 ini.unlink(missing_ok=True)
                 baseline = run_probe("")
                 self.assertNotEqual(baseline[0], 0x17710601)
-                self.assertNotEqual((baseline[2], baseline[3]), (1024, 768))
+                # A 1024x768 CI runner already sits at the clamp target, so "baseline
+                # differs from 1024x768" is not a portable assertion. The clamp itself
+                # is asserted positively below.
 
                 # GENTOOL_SHIM_FLAGS accepts comma-separated Name=1 pairs.
                 spoofed = run_probe("SpoofWin7=1")
