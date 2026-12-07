@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/gentool/gentool/profiles/schema.json",
+  "$id": "https://github.com/drsamonline/GENTOOL/blob/main/profiles/schema.json",
   "title": "gentool compatibility recipe",
   "description": "Metadata-only remediation recipe for one known legacy application build. Never carries binaries, absolute paths or machine-specific state.",
   "type": "object",

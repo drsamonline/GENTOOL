@@ -97,6 +97,16 @@ it or `FixOffscreenCoords` is enabled. `FixModelessEsc` hooks `IsDialogMessageA`
 consumes `WM_KEYDOWN`/`VK_ESCAPE` for dialog-class windows whose owner/parent is still
 enabled; modal dialogs (disabled owner) keep their normal Esc behaviour.
 
+Check a file before deploying it — the DLL cannot tell you about a typo:
+
+```powershell
+python -m gentool_cli shim-ini C:\LegacyApp\wincompat.ini
+python -m gentool_cli shim-ini C:\LegacyApp\wincompat.ini --render
+```
+
+It reports unknown keys, values that are not flags, and lines that are not pairs,
+then prints the effective flag set the shim will actually use.
+
 Parsing is case-insensitive, accepts `1/t/T/y/Y` as on and `0/f/F/n/N` as off, ignores
 blank lines and whole-line `;`/`#` comments, and accepts an optional `[section]` header.
 The INI file is read after `GENTOOL_SHIM_FLAGS`, so the file wins on conflicts. The

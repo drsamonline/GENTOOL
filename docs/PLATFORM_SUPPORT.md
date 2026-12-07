@@ -13,8 +13,8 @@ story and the difference matters if you are on Linux, macOS or WSL.
 |---|---|
 | **Target platform** | Windows 10 / Windows 11, x86 and x64 |
 | **Published builds** | Windows x64 only |
-| **Commands that need Windows** | 5 of 30 |
-| **Commands that run anywhere** | 25 of 30 |
+| **Commands that need Windows** | 5 of 31 |
+| **Commands that run anywhere** | 26 of 31 |
 | **Desktop GUI** | Windows only (native Win32) |
 | **Produced artifacts** | Always Windows binaries, whatever the host |
 
@@ -25,7 +25,7 @@ Windows desktop* need Windows.
 
 ---
 
-## Runs on any platform (25 commands)
+## Runs on any platform (26 commands)
 
 These need no Windows API and no Windows-only dependency. They work on Linux,
 macOS, WSL and in containers:
@@ -39,6 +39,7 @@ macOS, WSL and in containers:
 | **Unpack** | `is6-list`, `is6-extract`, `is5-list`, `detect-archive`, `extract-sfx`, `msi-list` |
 | **Recipes** | `list-recipes`, `match-recipe`, `apply-recipe`, `apply-profile` |
 | **Build** | `build-shim`, `shim-log` |
+| **Shim config** | `shim-ini` |
 
 `build-shim` deserves a note: it emits `wincompat32.dll` from hand-assembled x86
 machine code in pure Python. Built on Linux, the result is **byte-for-byte
@@ -115,5 +116,5 @@ There is no Linux, macOS or ARM build, and no cross-platform release is planned.
 
 The Windows-only commands are guarded by `gentool._win32.require_windows()`, and
 `tests/test_pure.py` asserts on every platform that the guard fires with the
-message above and that the other 25 commands still import, parse and run. The
+message above and that the other 26 commands still import, parse and run. The
 matrix on this page is the same one that test enforces.

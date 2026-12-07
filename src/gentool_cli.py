@@ -37,6 +37,7 @@ from gentool.scanner import (
     scan_to_sarif,
 )
 from gentool.shim_builder import build_wincompat32_dll
+from gentool.shim_config import render_shim_ini, validate_shim_ini
 from gentool.shim_telemetry import summarize as summarize_shim_log
 from gentool.shortcut import create_shim_shortcut
 from gentool.sxs import write_sxs_manifest
@@ -137,6 +138,17 @@ def main() -> int:
     )
     p_patch.add_argument("--no-backup", action="store_true")
     p_patch.add_argument("--restore", action="store_true")
+
+    p_shimini = sub.add_parser(
+        "shim-ini", help="Validate a wincompat.ini against the keys the shim understands"
+    )
+    p_shimini.add_argument("ini_file", type=pathlib.Path)
+    p_shimini.add_argument("--json", action="store_true")
+    p_shimini.add_argument(
+        "--render",
+        action="store_true",
+        help="Also print a commented wincompat.ini reflecting the effective flags",
+    )
 
     p_shim = sub.add_parser("build-shim", help="Build native 32-bit wincompat32.dll IAT shim")
     p_shim.add_argument("--out", type=pathlib.Path, default=pathlib.Path("bin/wincompat32.dll"))
@@ -416,6 +428,33 @@ def main() -> int:
             )
             return 1
         return 0
+
+    if args.cmd == "shim-ini":
+        try:
+            res = validate_shim_ini(args.ini_file)
+        except OSError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"File      : {res['file']}")
+            print(f"Recognised: {res['recognised']} key(s)")
+            print(f"Status    : {'ok' if res['ok'] else 'problems found'}")
+            for item in res["unknown"]:
+                print(f"  line {item['line']}: unknown key '{item['key']}' (the shim ignores it)")
+            for item in res["invalid"]:
+                print(f"  line {item['line']}: {item['key']}={item['value']!r} is not a flag "
+                      f"(use 1/0, t/f, y/n)")
+            for error in res["errors"]:
+                print(f"  {error}")
+            print("Effective flags:")
+            for name, value in res["flags"].items():
+                print(f"  {name:22s} {'on' if value else 'off'}")
+        if args.render:
+            print()
+            print(render_shim_ini(res["flags"]), end="")
+        return 0 if res["ok"] else 1
 
     if args.cmd == "build-shim":
         out = build_wincompat32_dll(args.out)

@@ -67,7 +67,7 @@ and exits 0; `scan`, `inspect-pe`, `is6-list`, `is6-extract`, `diff-pe`,
 `detect-archive`, `msi-list`, `triage-dmp` all print `--help` and run against
 fixtures; the ubuntu CI job is green.
 
-**Met:** `--version` → rc 0; all 30 subcommands answer `--help`; a real scan of a
+**Met:** `--version` → rc 0; all 31 subcommands answer `--help`; a real scan of a
 PE32 fixture returns imports and risk APIs; 39 tests pass and 16 skip on Linux;
 `ruff` is clean; `lint` and `test-pure` jobs added.
 

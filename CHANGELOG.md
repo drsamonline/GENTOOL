@@ -148,7 +148,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   and the snapshot could predate the very state being diagnosed. The
   fingerprint now includes `enabled`, `visible` and `hung`.
 
+### Added
+- **`shim-ini` — validate a `wincompat.ini` before deploying it (E40).** The shim
+  parses this file in machine code inside the injected process, where an unknown
+  key is silently ignored and a bad value silently falls back to the default.
+  `shim-ini` applies the same rules in Python and reports unknown keys, invalid
+  values and malformed lines, then prints the effective flag set. `--json` for
+  machines, `--render` to emit a commented file.
+
+  A test parses the key table out of `docs/RUNTIME_SHIM.md` and asserts it equals
+  `shim_config.SHIM_KEYS`, so the documentation and the validator cannot drift.
+- **`tools/check_repo.py` verifies the advertised command count.** The number
+  appears in the README badge, the landing page and the CLI reference, and it had
+  been hand-corrected four times. It is now derived from the parser and checked.
+
 ### Fixed
+- **`profiles/schema.json` declared a repository that does not exist.** Its `$id`
+  was `https://github.com/gentool/gentool/...` — the same wrong-repo URL as the
+  SARIF `informationUri` in D10, in a file that fix did not reach.
 - **`sanitize-ini` no longer reformats the whole file (E37).** It read with
   `read_text()`, which opens in universal-newline mode, so a CRLF file was
   translated to LF before the editor saw it and then written back with CRLF

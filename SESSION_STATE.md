@@ -22,7 +22,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
 | Total audit findings | 36 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **E40 wincompat.ini validation · E41 recipe schema versioning** |
+| Next batch | **E38 transaction journal · E42 minidump depth · E43 runtime table** |
 
 ## The blocking defects, in one line each
 
@@ -35,7 +35,9 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Item | State |
 |---|---|
 | E36 — `activeCodePage` + `gdiScaling` manifest settings | done, 6 tests |
-| E37 — line-ending/section-preserving INI editing | done, 8 tests |
+| E37 — line-ending/section-preserving INI editing | done, 9 tests |
+| E40 — `shim-ini` validator | done |
+| E41 — recipe schema versioning | enforced; `--migrate` deferred to schema 2 |
 | E38 — transaction journal + undo · E39 shim hooks · E40–E43 | pending |
 
 ## Phase 6 — documentation tooling (in progress)
@@ -148,7 +150,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | `compileall src/ tools/` | clean |
 | All relative Markdown links | resolve |
 | `docs/index.html` + `404.html` | well-formed, zero external asset requests, all in-page anchors resolve |
-| `docs/CLI.md` | 30 commands generated from the argparse tree |
+| `docs/CLI.md` | 31 commands generated from the argparse tree |
 | Licence consistency | `LICENSE`, `pyproject.toml`, README badge, landing page, footer |
 | `tools/check_repo.py` | passes — the CLI-claim check needs the Windows ctypes surface, so it was run with a shim (see note) |
 | First Windows CI run | **35 tests, 2 failures** — found two test defects (C12, C13) that had been invisible while the repository was empty. |

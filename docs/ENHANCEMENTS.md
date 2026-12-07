@@ -99,8 +99,8 @@ Full specification in [UI-DESIGN.md](UI-DESIGN.md). These are the build steps.
 | **E37 — DONE** | **Section-aware INI editing.** Parse with sections, preserve comments, ordering and line endings; only rewrite the keys that changed. | Stop reformatting a vendor's INI to fix two numbers. | M |
 | **E38** | **Transaction journal.** Every mutation appends `{ts, verb, file, before_sha, after_sha, backup}` to `gentool.journal.jsonl`; `gentool undo --last` reverses it. | One undo for the whole session, not one restore per verb. | L |
 | **E39** | **Shim hook expansion.** `SetWindowPos` / `MoveWindow` clamp to the virtual screen; `GetSystemMetrics` version spoof; `RegQueryValueEx` version lie as an alternative to the manifest spoof. | Covers regressions the current `EnableWindow` hook cannot. | L |
-| **E40** | **`wincompat.ini` schema + validation.** Publish the key list, validate on load, log unknown keys instead of ignoring them. | Users can tell a typo from a no-op. | S |
-| **E41** | **Recipe schema versioning.** `schema_version` in every recipe; `gentool list-recipes --migrate` upgrades old ones; reject newer-than-supported with a clear message. | The hub can evolve without breaking pinned recipes. | M |
+| **E40 — DONE** | **`wincompat.ini` schema + validation.** Publish the key list, validate on load, log unknown keys instead of ignoring them. | Users can tell a typo from a no-op. | S |
+| **E41 — DONE (validation; `--migrate` deferred)** | **Recipe schema versioning.** `schema_version` in every recipe; `gentool list-recipes --migrate` upgrades old ones; reject newer-than-supported with a clear message. | The hub can evolve without breaking pinned recipes. | M |
 | **E42** | **Minidump depth.** Exception record, faulting module resolution from the module list, and a one-line "probable cause" line for the three common legacy crash shapes. | `triage-dmp` becomes a diagnosis, not a header dump. | M |
 | **E43** | **Dependency resolver currency.** Versioned runtime table (VB6 SP6, MFC 4.2/7.1/14.x, MSVCRT, .NET) with per-Windows-version install links and a `--offline` mode that prints the required redistributable list only. | Links rot; a table can be updated without a release. | M |
 
@@ -123,7 +123,7 @@ Full specification in [UI-DESIGN.md](UI-DESIGN.md). These are the build steps.
 
 | ID | Enhancement | Impact | Effort |
 |---|---|---|---|
-| **E50 — DONE** | **Generated CLI reference.** `tools/gen_cli_docs.py` walks the argparse tree and writes `docs/CLI.md` with every subcommand, argument, default and one example. A test fails when `docs/CLI.md` is stale. | 30 subcommands documented from the source of truth, never hand-drifting. | M |
+| **E50 — DONE** | **Generated CLI reference.** `tools/gen_cli_docs.py` walks the argparse tree and writes `docs/CLI.md` with every subcommand, argument, default and one example. A test fails when `docs/CLI.md` is stale. | 31 subcommands documented from the source of truth, never hand-drifting. | M |
 | **E51 — DONE** | **User-facing docs set.** `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `docs/TROUBLESHOOTING.md`, `docs/FAQ.md`, `docs/PRIVACY.md`. **[fleet]** `All4ONE` ships all five. | Someone who is not the author can use the tool. | L |
 | **E52** | **Architecture diagram.** One hand-authored SVG in `docs/assets/` showing scan → decide → remediate → package, with the module for each stage. No generated maps. | The README can explain the shape in one image. | S |
 | **E53** | **ADRs.** `docs/adr/` for the decisions that will otherwise be re-litigated: zero runtime dependencies, native Win32 over a webview, metadata-only recipe hub, MIT→PolyForm. | New contributors stop re-arguing settled questions. | M |
@@ -199,3 +199,16 @@ runner and PyPI publishing is disabled, because a platform-neutral wheel would
 advertise a Windows toolkit to Linux and macOS users. `build-shim` is the
 exception worth knowing about: it emits a byte-identical `wincompat32.dll` on any
 host, because it is pure Python. See [PLATFORM_SUPPORT.md](PLATFORM_SUPPORT.md).
+
+---
+
+## Note on E41 (`--migrate`)
+
+Recipe schema versioning is enforced: `validate_recipe` rejects any `schema`
+value other than `1` with `unsupported schema N; this gentool understands 1`, and
+`profiles/schema.json` pins `"schema": {"const": 1}`.
+
+The `--migrate` half is **not** built, deliberately. There is exactly one schema
+version, so a migration would have no source version to read from and would exist
+only as untested scaffolding. It lands with schema 2, where it can be written
+against a real old format and tested with real old recipes.

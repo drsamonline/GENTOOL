@@ -401,6 +401,23 @@ Compare two scan JSON reports: fixed, remaining, added
 | `before` | *(no help in source)* |
 | `after` | *(no help in source)* |
 
+### `shim-ini`
+
+Validate a wincompat.ini against the keys the shim understands
+
+**Positional**
+
+| Argument | Meaning |
+|---|---|
+| `ini_file` | *(no help in source)* |
+
+**Options**
+
+| Option | Meaning |
+|---|---|
+| `--json` | *(no help in source)* |
+| `--render` | Also print a commented wincompat.ini reflecting the effective flags |
+
 ### `shim-log`
 
 Summarize a wincompat32.dll JSONL telemetry log

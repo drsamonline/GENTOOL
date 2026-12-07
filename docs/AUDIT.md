@@ -1,7 +1,7 @@
 # gentool 1.4.0 — Audit
 
 **Audited:** 2026-12-07 · **Scope:** the full `gentool-1.4.0` tree as shipped
-(9,233 lines of Python, 1,990 lines of Rust, 1,289 lines of C#, 30 CLI
+(9,233 lines of Python, 1,990 lines of Rust, 1,289 lines of C#, 31 CLI
 subcommands, 35 tests).
 
 Every finding below was reproduced, not inferred. Where a hypothesis did not
@@ -546,7 +546,7 @@ creates exactly two.
 | D2 | `README.md` shows a *static* `platform-Windows` shields badge where the CI status badge belongs, so a red build is invisible on the front page. |
 | D3 | `tools/check_repo.py` lists `PolyForm Noncommercial` in `FORBIDDEN_PATTERNS`, so the licence change to PolyForm NC makes the repo's own hygiene check fail until it is updated. |
 | D4 | `__version__` fallback in `__init__.py` catches bare `Exception`; a corrupted `VERSION` file silently yields a metadata version instead of failing loudly. |
-| D5 | `docs/` is five files totalling 292 lines for 30 subcommands — there is no per-command reference, no installation page, no user guide, no troubleshooting page. |
+| D5 | `docs/` is five files totalling 292 lines for 31 subcommands — there is no per-command reference, no installation page, no user guide, no troubleshooting page. |
 | D6 | No screenshot of the GUI exists anywhere in the repository or its docs. |
 | D7 | `bin/*.exe` and `bin/*.dll` are gitignored (correct) but shipped inside the release zip, so the repo and the zip diverge — worth stating explicitly in the README. |
 | D8 | No `[project.optional-dependencies]` entry for `ruff`, so the lint toolchain is not reproducible from `pyproject.toml`. |

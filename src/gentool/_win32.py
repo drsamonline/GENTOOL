@@ -40,6 +40,7 @@ PORTABLE_COMMANDS = (
     "sanitize-ini",
     "scan",
     "scan-diff",
+    "shim-ini",
     "shim-log",
     "sxs-manifest",
     "synthesize-manifest",

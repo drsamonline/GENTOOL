@@ -152,6 +152,40 @@ def check_documented_cli_claims() -> list[str]:
     return errs
 
 
+def check_command_count() -> list[str]:
+    """The advertised command count must match the parser.
+
+    This number appears in the README badge, the landing page and the audit, and
+    it has been hand-corrected four times. Deriving it from the source removes
+    the whole class of error.
+    """
+    errs: list[str] = []
+    source = (ROOT / "src" / "gentool_cli.py").read_text(encoding="utf-8")
+    real = len(re.findall(r'sub\.add_parser\(\s*"[a-z0-9-]+"', source))
+    if real == 0:
+        return ["could not count subcommands in src/gentool_cli.py"]
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    badge = re.search(r"badge/commands-(\d+)-", readme)
+    if not badge:
+        errs.append("README.md has no commands-N badge")
+    elif int(badge.group(1)) != real:
+        errs.append(f"README badge says {badge.group(1)} commands, parser has {real}")
+
+    landing = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    stat = re.search(r"<b>(\d+)</b><span>CLI commands</span>", landing)
+    if not stat:
+        errs.append("docs/index.html has no CLI commands stat")
+    elif int(stat.group(1)) != real:
+        errs.append(f"landing page says {stat.group(1)} CLI commands, parser has {real}")
+
+    cli_doc = (ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
+    documented = len(re.findall(r"^### `", cli_doc, re.MULTILINE))
+    if documented != real:
+        errs.append(f"docs/CLI.md documents {documented} commands, parser has {real}")
+    return errs
+
+
 def check_landing_mirror() -> list[str]:
     """The root index.html is what GitHub Pages serves; it must match docs/.
 
@@ -212,6 +246,7 @@ def main() -> int:
     all_errs.extend(check_examples_json())
     all_errs.extend(check_documented_cli_claims())
     all_errs.extend(check_landing_mirror())
+    all_errs.extend(check_command_count())
     all_errs.extend(check_forbidden_strings())
     if all_errs:
         for e in all_errs:

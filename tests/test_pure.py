@@ -39,6 +39,7 @@ from gentool import (  # noqa: E402
     pe_patcher,
     report,
     scanner,
+    shim_config,
     signing,
     sxs,
 )
@@ -1137,7 +1138,7 @@ class PlatformMatrixTests(unittest.TestCase):
         self.assertEqual(set(PORTABLE_COMMANDS) & set(WINDOWS_ONLY_COMMANDS), set())
 
     def test_counts_match_the_documentation(self):
-        self.assertEqual(len(PORTABLE_COMMANDS), 25)
+        self.assertEqual(len(PORTABLE_COMMANDS), 26)
         self.assertEqual(len(WINDOWS_ONLY_COMMANDS), 5)
         self.assertEqual(len(PORTABLE_COMMANDS) + len(WINDOWS_ONLY_COMMANDS), len(self._all_commands()))
 
@@ -1181,7 +1182,7 @@ class CliDocsTests(unittest.TestCase):
         text = (ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
         documented = re.findall(r"^### `([a-z0-9-]+)`$", text, re.MULTILINE)
         self.assertEqual(len(documented), len(set(documented)), "duplicate command heading")
-        self.assertEqual(len(documented), 30)
+        self.assertEqual(len(documented), 31)
 
     def test_defaults_render_identically_on_every_platform(self):
         """A Windows Path default must not produce backslashes in the docs."""
@@ -1369,6 +1370,95 @@ class IniPreservationTests(unittest.TestCase):
             text = path.read_bytes().decode("latin-1")
         self.assertEqual(text.count(r"C:\New"), 2)
         self.assertNotIn(r"C:\Old", text)
+
+
+class ShimIniTests(unittest.TestCase):
+    """E40: the shim's own rules, applied in Python before deployment.
+
+    The DLL parses this file in machine code inside the injected process and can
+    tell nobody when a key is a typo, so the only place a mistake is visible is
+    here.
+    """
+
+    def test_flag_parsing_matches_the_shim(self):
+        for value in ("1", "t", "T", "y", "Y", "true", "on"):
+            with self.subTest(value=value):
+                self.assertIs(shim_config.parse_bool(value), True)
+        for value in ("0", "f", "F", "n", "N", "false", "off"):
+            with self.subTest(value=value):
+                self.assertIs(shim_config.parse_bool(value), False)
+        for value in ("maybe", "", "2", "-1"):
+            with self.subTest(value=value):
+                self.assertIsNone(shim_config.parse_bool(value))
+
+    def test_unknown_key_is_reported(self):
+        parsed = shim_config.parse_shim_ini("[shim]\nTypo=1\n")
+        self.assertEqual(parsed["unknown"], [(2, "Typo")])
+        self.assertEqual(parsed["values"], {})
+
+    def test_invalid_value_is_reported(self):
+        parsed = shim_config.parse_shim_ini("ScreenMetrics=maybe\n")
+        self.assertEqual(parsed["invalid"], [(1, "ScreenMetrics", "maybe")])
+
+    def test_malformed_line_is_reported(self):
+        parsed = shim_config.parse_shim_ini("not a pair\n")
+        self.assertTrue(parsed["errors"])
+        self.assertIn("line 1", parsed["errors"][0])
+
+    def test_comments_blanks_and_sections_are_ignored(self):
+        text = "; a comment\n# another\n\n[shim]\n   \nSpoofWin7=1\n"
+        parsed = shim_config.parse_shim_ini(text)
+        self.assertEqual(parsed["values"], {"SpoofWin7": True})
+        self.assertEqual(parsed["unknown"], [])
+        self.assertEqual(parsed["errors"], [])
+
+    def test_keys_are_case_insensitive(self):
+        parsed = shim_config.parse_shim_ini("spoofwin7=1\nFIXENABLEWINDOW=0\n")
+        self.assertEqual(parsed["values"], {"SpoofWin7": True, "FixEnableWindow": False})
+
+    def test_effective_flags_fill_in_defaults(self):
+        flags = shim_config.effective_flags(shim_config.parse_shim_ini("SpoofWin7=1\n"))
+        self.assertTrue(flags["SpoofWin7"])
+        self.assertTrue(flags["FixEnableWindow"])       # default on
+        self.assertFalse(flags["Telemetry"])            # default off
+        self.assertEqual(set(flags), set(shim_config.SHIM_KEYS))
+
+    def test_render_only_emits_non_defaults(self):
+        text = shim_config.render_shim_ini({"SpoofWin7": True})
+        self.assertIn("SpoofWin7=1", text)
+        self.assertNotIn("FixEnableWindow=", text)
+
+    def test_documentation_and_code_agree_on_the_key_list(self):
+        """The key table in RUNTIME_SHIM.md must match SHIM_KEYS exactly."""
+        import re
+
+        doc = (ROOT / "docs" / "RUNTIME_SHIM.md").read_text(encoding="utf-8")
+        documented = set(re.findall(r"^\| `([A-Za-z0-9_]+)` \| (?:on|off) \|", doc, re.MULTILINE))
+        self.assertEqual(documented, set(shim_config.SHIM_KEYS),
+                         "RUNTIME_SHIM.md and shim_config.SHIM_KEYS disagree")
+
+    def test_cli_exit_codes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            good = root / "good.ini"
+            good.write_text("[shim]\nSpoofWin7=1\n", encoding="ascii")
+            bad = root / "bad.ini"
+            bad.write_text("Typo=1\n", encoding="ascii")
+            self.assertEqual(_run_cli("shim-ini", str(good)).returncode, 0)
+            self.assertEqual(_run_cli("shim-ini", str(bad)).returncode, 1)
+            missing = _run_cli("shim-ini", str(root / "nope.ini"))
+            self.assertEqual(missing.returncode, 2)
+            self.assertNotIn("Traceback", missing.stderr)
+
+    def test_json_output_is_machine_readable(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "w.ini"
+            path.write_text("SpoofWin7=1\nTypo=2\n", encoding="ascii")
+            res = _run_cli("shim-ini", str(path), "--json")
+        parsed = json.loads(res.stdout)
+        self.assertFalse(parsed["ok"])
+        self.assertEqual(parsed["unknown"], [{"line": 2, "key": "Typo"}])
+        self.assertTrue(parsed["flags"]["SpoofWin7"])
 
 
 if __name__ == "__main__":
