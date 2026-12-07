@@ -96,6 +96,13 @@ def main() -> int:
     p_ini.add_argument("--clamp-y", type=int, default=80)
     p_ini.add_argument("--replace", action="append", default=[], help="OLD=NEW path rewrite")
     p_ini.add_argument(
+        "--section",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="Only clamp coordinates inside this section; repeatable",
+    )
+    p_ini.add_argument(
         "--key",
         action="append",
         default=[],
@@ -360,6 +367,7 @@ def main() -> int:
             clamp_y=args.clamp_y,
             path_replacements=reps or None,
             extra_keys=extra or None,
+            sections=args.section or None,
             backup=not args.no_backup,
             dry_run=args.dry_run,
         )

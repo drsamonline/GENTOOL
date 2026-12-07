@@ -1265,5 +1265,96 @@ class ManifestSettingsTests(unittest.TestCase):
         self.assertIn("gdiScaling", written)
 
 
+class IniPreservationTests(unittest.TestCase):
+    """E37: the editor must not reformat what it was not asked to change.
+
+    Every case here is a file that a legacy app or the user's source control can
+    tell apart, byte for byte.
+    """
+
+    def _write(self, root, name, data: bytes):
+        path = pathlib.Path(root) / name
+        path.write_bytes(data)
+        return path
+
+    def test_lf_file_stays_lf(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = self._write(td, "a.ini", b"[Window]\nLeft=64000\nTop=100\n")
+            result = ini_sanitizer.sanitize_ini_file(path, backup=False)
+            self.assertEqual(result["newline"], "LF")
+            self.assertNotIn(b"\r", path.read_bytes())
+            self.assertIn(b"Left=40", path.read_bytes())
+
+    def test_crlf_file_stays_crlf(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = self._write(td, "a.ini", b"[Window]\r\nLeft=64000\r\nTop=100\r\n")
+            result = ini_sanitizer.sanitize_ini_file(path, backup=False)
+            self.assertEqual(result["newline"], "CRLF")
+            self.assertEqual(path.read_bytes().count(b"\r\n"), 3)
+
+    def test_missing_trailing_newline_is_not_added(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = self._write(td, "a.ini", b"[W]\r\nLeft=64000")
+            ini_sanitizer.sanitize_ini_file(path, backup=False)
+            self.assertFalse(path.read_bytes().endswith(b"\n"))
+
+    def test_comments_and_order_survive(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = self._write(
+                td, "a.ini",
+                b"; header\r\n[Window]\r\n; Left is the x coordinate\r\n"
+                b"Left=64000\r\nSpacing = 5\r\n",
+            )
+            ini_sanitizer.sanitize_ini_file(path, backup=False)
+            text = path.read_bytes().decode("latin-1")
+        self.assertEqual(text.count(";"), 2)
+        self.assertLess(text.index("; Left is the x"), text.index("Left=40"))
+        self.assertIn("Spacing = 5", text)
+
+    def test_sections_restrict_clamping(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = self._write(
+                td, "a.ini",
+                b"[Window]\r\nLeft=64000\r\n[Printer]\r\nLeft=64000\r\n",
+            )
+            result = ini_sanitizer.sanitize_ini_file(path, sections=["Window"], backup=False)
+            text = path.read_bytes().decode("latin-1")
+        self.assertIn("Left=40", text)
+        self.assertIn("Left=64000", text)
+        self.assertEqual(len(result["changes"]), 1)
+        self.assertIn("[Window]", result["changes"][0])
+
+    def test_section_scoping_is_case_insensitive(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = self._write(td, "a.ini", b"[window]\r\nLeft=64000\r\n")
+            ini_sanitizer.sanitize_ini_file(path, sections=["WINDOW"], backup=False)
+            self.assertIn(b"Left=40", path.read_bytes())
+
+    def test_clean_file_is_not_rewritten_at_all(self):
+        with tempfile.TemporaryDirectory() as td:
+            original = b"[W]\r\nLeft=10\r\n\r\n"
+            path = self._write(td, "a.ini", original)
+            before = path.stat().st_mtime_ns
+            result = ini_sanitizer.sanitize_ini_file(path, backup=False)
+            self.assertFalse(result["changed"])
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(path.stat().st_mtime_ns, before)
+
+    def test_path_replacement_ignores_section_scoping(self):
+        """A stale path is stale wherever it appears."""
+        with tempfile.TemporaryDirectory() as td:
+            path = self._write(
+                td, "a.ini",
+                b"[Window]\r\nPath=C:\\Old\\Data\r\n[Other]\r\nPath=C:\\Old\\Data\r\n",
+            )
+            ini_sanitizer.sanitize_ini_file(
+                path, sections=["Window"],
+                path_replacements=[(r"C:\Old", r"C:\New")], backup=False,
+            )
+            text = path.read_bytes().decode("latin-1")
+        self.assertEqual(text.count(r"C:\New"), 2)
+        self.assertNotIn(r"C:\Old", text)
+
+
 if __name__ == "__main__":
     unittest.main()

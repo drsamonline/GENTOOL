@@ -365,6 +365,7 @@ Clamp offscreen coords & repair INI files
 | `--clamp-x` INT · default `40` | *(no help in source)* |
 | `--clamp-y` INT · default `80` | *(no help in source)* |
 | `--replace` REPLACE | OLD=NEW path rewrite |
+| `--section` NAME | Only clamp coordinates inside this section; repeatable |
 | `--key` NAME=x|y | Extra coordinate key to treat as horizontal (x) or vertical (y); repeatable |
 | `--no-backup` | *(no help in source)* |
 | `--dry-run` | *(no help in source)* |

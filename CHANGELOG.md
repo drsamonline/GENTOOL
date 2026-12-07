@@ -148,7 +148,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   and the snapshot could predate the very state being diagnosed. The
   fingerprint now includes `enabled`, `visible` and `hung`.
 
+### Fixed
+- **`sanitize-ini` no longer reformats the whole file (E37).** It read with
+  `read_text()`, which opens in universal-newline mode, so a CRLF file was
+  translated to LF before the editor saw it and then written back with CRLF
+  regardless of what it started as — a whole-file diff in the user's source
+  control. It now reads bytes, preserves the dominant line ending, and preserves
+  whether the file ended with a newline. A file with nothing to fix is not written
+  at all.
+
 ### Added
+- **`sanitize-ini --section NAME`.** A legacy app often has several `[Window]`-like
+  blocks — main window, dialogs, toolbars — and clamping `Left` in a section that
+  means something else corrupts it. `--section` restricts coordinate clamping to
+  the named sections (repeatable, case-insensitive); path replacements still apply
+  everywhere, because a stale path is stale wherever it appears.
 - **Two more Windows 10 manifest settings (E36).** `synthesize-manifest` gained
   `--active-code-page` (declares `activeCodePage=UTF-8` in the SMI/2019
   namespace, which fixes mojibake in legacy apps on non-Western systems) and

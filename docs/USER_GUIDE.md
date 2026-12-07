@@ -105,7 +105,17 @@ python -m gentool_cli sanitize-ini C:\LegacyApp\app.ini
 
 Only known coordinate keys are rewritten — `Left`, `Top`, `WindowLeft`, `PosX`,
 `MainY`, `Hor`, `Vert` and similar. A key like `Delay=5000` or `Key=7000` is left
-alone. Add your own with `--key`:
+alone. Comments, key order, spacing and line endings are preserved, and a file
+with nothing to fix is not written at all.
+
+Scope the fix to a section when the same key means different things in different
+blocks:
+
+```powershell
+python -m gentool_cli sanitize-ini app.ini --section Window
+```
+
+Add your own keys with `--key`:
 
 ```powershell
 python -m gentool_cli sanitize-ini app.ini --key PanoramaX=x --key PanoramaY=y
