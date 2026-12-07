@@ -184,3 +184,13 @@ Checked during the audit and **not** listed above, because they are fine:
 | **Total** | **68** |
 
 Sequenced into batches in [PLAN.md](PLAN.md).
+
+---
+
+## Decided: Windows-only distribution
+
+Releases are Windows x64 only. The release workflow refuses a non-Windows
+runner and PyPI publishing is disabled, because a platform-neutral wheel would
+advertise a Windows toolkit to Linux and macOS users. `build-shim` is the
+exception worth knowing about: it emits a byte-identical `wincompat32.dll` on any
+host, because it is pure Python. See [PLATFORM_SUPPORT.md](PLATFORM_SUPPORT.md).

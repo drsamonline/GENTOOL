@@ -24,6 +24,25 @@
 
 ---
 
+## Platform
+
+**gentool is a Windows toolkit.** Every artifact it produces is a Windows
+artifact, and releases are Windows x64 only.
+
+That said, the engine is pure Python byte manipulation, so 25 of the 30 commands
+need no Windows API and run on Linux, macOS and in containers — enough to scan an
+application folder, produce a report, unpack an installer and build a patch spec
+on a build server.
+
+| | |
+|---|---|
+| Runs anywhere (25) | `scan`, `scan-diff`, `inspect-pe`, `patch-pe`, `sanitize-ini`, `is6-list`, `is6-extract`, `diff-pe`, `triage-dmp`, `build-shim`, … |
+| Requires Windows (5) | `verify-ui`, `trace-ui`, `create-shim-shortcut`, `build-installer`, `build-patcher` |
+| Desktop GUI | Windows only, native Win32 |
+
+Off Windows the five fail with a message naming what does work, never a
+traceback. Full matrix: **[docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md)**.
+
 ## What this is
 
 Legacy Windows 7 and XP 32-bit applications break on Windows 10 and 11 in
@@ -124,6 +143,7 @@ Every command, argument and default is in **[docs/CLI.md](docs/CLI.md)**.
 
 | | |
 |---|---|
+| [Platform support](docs/PLATFORM_SUPPORT.md) | What runs where, with the 25/5 split |
 | [CLI reference](docs/CLI.md) | Every command, argument and default |
 | [Architecture](docs/ARCHITECTURE.md) | Module map and data flow |
 | [Runtime shim](docs/RUNTIME_SHIM.md) | What `wincompat32.dll` hooks, and why |

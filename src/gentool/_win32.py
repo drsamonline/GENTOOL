@@ -17,18 +17,43 @@ from typing import Any
 IS_WINDOWS = sys.platform == "win32"
 
 #: Commands that need nothing from Windows and are therefore safe to advertise
-#: everywhere. Used in the error text so a Linux user is told what *will* work.
+#: everywhere. Every one of these is pure Python byte manipulation.
 PORTABLE_COMMANDS = (
-    "scan",
-    "inspect-pe",
-    "is6-list",
-    "is6-extract",
-    "diff-pe",
+    "apply-profile",
+    "apply-recipe",
+    "audit-deps",
+    "build-shim",
     "detect-archive",
-    "msi-list",
-    "triage-dmp",
+    "diff-pe",
+    "extract-sfx",
+    "find-caves",
+    "inject-cave",
+    "inspect-pe",
+    "is5-list",
+    "is6-extract",
+    "is6-list",
     "list-recipes",
     "match-recipe",
+    "msi-list",
+    "patch-dialog",
+    "patch-pe",
+    "sanitize-ini",
+    "scan",
+    "scan-diff",
+    "shim-log",
+    "sxs-manifest",
+    "synthesize-manifest",
+    "triage-dmp",
+)
+
+#: Commands that call the Windows API or a Windows-only toolchain. Off Windows
+#: they raise :func:`require_windows` instead of failing with a traceback.
+WINDOWS_ONLY_COMMANDS = (
+    "build-installer",   # needs a Windows C# compiler
+    "build-patcher",     # needs a Windows C# compiler
+    "create-shim-shortcut",  # IShellLinkW COM
+    "trace-ui",          # user32!EnumWindows, polled
+    "verify-ui",         # user32!EnumWindows
 )
 
 
@@ -101,6 +126,7 @@ SHELL32 = LazyDLL("shell32")
 __all__ = [
     "IS_WINDOWS",
     "PORTABLE_COMMANDS",
+    "WINDOWS_ONLY_COMMANDS",
     "KERNEL32",
     "LazyDLL",
     "LazyFuncType",

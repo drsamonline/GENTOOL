@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **Releases are Windows x64 only, and that is now enforced.** The release
+  workflow refuses to build on any other runner, and PyPI publishing is
+  disabled: a platform-neutral wheel would put a Windows-only toolkit in front
+  of Linux and macOS users. GitHub Releases carry the Windows portable zip.
+- **The platform split is documented and tested.** New
+  [docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md) records that 25 of the 30
+  commands are pure Python and run anywhere, while `verify-ui`, `trace-ui`,
+  `create-shim-shortcut`, `build-installer` and `build-patcher` need Windows.
+  `_win32.PORTABLE_COMMANDS` and `_win32.WINDOWS_ONLY_COMMANDS` are the source of
+  truth, and a test fails when a new command is left unclassified.
+
 ### Fixed
 - **The published site served the README instead of the landing page.** GitHub
   Pages publishes this repository as *legacy, from `main` /` root*, not from the

@@ -462,6 +462,13 @@ footer{border-top:1px solid var(--border);background:var(--bg2);padding:40px 0 5
           The tool processes untrusted binaries by design, so parser robustness is the security posture.
           See <a href="https://github.com/drsamonline/GENTOOL/blob/main/SECURITY.md">SECURITY.md</a>.
         </p>
+        <p>
+          <strong>Windows only.</strong> Every artifact it produces is a Windows artifact and releases
+          are Windows x64 only. The engine is pure Python, so 25 of the 30 commands — scan, patch,
+          unpack, build a shim — also run on Linux, macOS and in CI. The other five need a Windows
+          desktop or a Windows C# compiler. See the
+          <a href="https://github.com/drsamonline/GENTOOL/blob/main/docs/PLATFORM_SUPPORT.md">platform matrix</a>.
+        </p>
       </div>
     </div>
   </div>

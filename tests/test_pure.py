@@ -43,7 +43,12 @@ from gentool import (  # noqa: E402
     sxs,
 )
 from gentool._win32 import IS_WINDOWS as WIN32_FLAG  # noqa: E402
-from gentool._win32 import PORTABLE_COMMANDS, LazyDLL, require_windows  # noqa: E402
+from gentool._win32 import (  # noqa: E402
+    PORTABLE_COMMANDS,
+    WINDOWS_ONLY_COMMANDS,
+    LazyDLL,
+    require_windows,
+)
 from gentool.shortcut import GUID  # noqa: E402
 
 
@@ -80,7 +85,7 @@ class ImportSurfaceTests(unittest.TestCase):
         import re
 
         source = CLI.read_text(encoding="utf-8")
-        names = sorted(set(re.findall(r'sub\.add_parser\("([a-z0-9-]+)"', source)))
+        names = sorted(set(re.findall(r'sub\.add_parser\(\s*"([a-z0-9-]+)"', source)))
         self.assertGreaterEqual(len(names), 29)
         for name in names:
             with self.subTest(command=name):
@@ -91,7 +96,7 @@ class ImportSurfaceTests(unittest.TestCase):
         import re
 
         source = CLI.read_text(encoding="utf-8")
-        real = set(re.findall(r'sub\.add_parser\("([a-z0-9-]+)"', source))
+        real = set(re.findall(r'sub\.add_parser\(\s*"([a-z0-9-]+)"', source))
         self.assertTrue(set(PORTABLE_COMMANDS) <= real)
 
 
@@ -1107,6 +1112,47 @@ class SigningAdvisoryTests(unittest.TestCase):
                 {"password_env": "DEFINITELY_NOT_SET_ANYWHERE"},
             )
         self.assertIn("DEFINITELY_NOT_SET_ANYWHERE", str(ctx.exception))
+
+
+class PlatformMatrixTests(unittest.TestCase):
+    """Every command must be classified as portable or Windows-only.
+
+    This is the guard behind docs/PLATFORM_SUPPORT.md: if a command is added and
+    nobody decides where it runs, this fails.
+    """
+
+    def _all_commands(self):
+        import re
+
+        source = CLI.read_text(encoding="utf-8")
+        return set(re.findall(r'sub\.add_parser\(\s*"([a-z0-9-]+)"', source))
+
+    def test_every_command_is_classified(self):
+        declared = set(PORTABLE_COMMANDS) | set(WINDOWS_ONLY_COMMANDS)
+        actual = self._all_commands()
+        self.assertEqual(sorted(actual - declared), [], "unclassified command(s)")
+        self.assertEqual(sorted(declared - actual), [], "stale entries in the platform sets")
+
+    def test_the_two_sets_do_not_overlap(self):
+        self.assertEqual(set(PORTABLE_COMMANDS) & set(WINDOWS_ONLY_COMMANDS), set())
+
+    def test_counts_match_the_documentation(self):
+        self.assertEqual(len(PORTABLE_COMMANDS), 25)
+        self.assertEqual(len(WINDOWS_ONLY_COMMANDS), 5)
+        self.assertEqual(len(PORTABLE_COMMANDS) + len(WINDOWS_ONLY_COMMANDS), len(self._all_commands()))
+
+    def test_windows_only_commands_are_documented(self):
+        doc = (ROOT / "docs" / "PLATFORM_SUPPORT.md").read_text(encoding="utf-8")
+        for command in WINDOWS_ONLY_COMMANDS:
+            with self.subTest(command=command):
+                self.assertIn(command, doc)
+
+    def test_every_portable_command_actually_runs_off_windows(self):
+        """--help must work for all of them; the guard is what makes this true."""
+        for command in PORTABLE_COMMANDS:
+            with self.subTest(command=command):
+                res = _run_cli(command, "--help")
+                self.assertEqual(res.returncode, 0, res.stderr[:200])
 
 
 if __name__ == "__main__":

@@ -16,6 +16,8 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | | |
 |---|---|
 | Version | 1.4.0 |
+| Platform | Windows 10/11; 25 of 30 commands also run on Linux/macOS — see [docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md) |
+| Release scope | **Windows x64 only**; PyPI publishing disabled by decision |
 | Phases 1–4 (ROADMAP.md) | Delivered |
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
 | Total audit findings | 36 |
