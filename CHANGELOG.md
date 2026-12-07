@@ -149,6 +149,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Added
+- **Property-based tests for every parser (E62).** `tests/test_properties.py`
+  feeds arbitrary bytes to the PE classifier, the checksum, the InstallShield
+  header parser, the minidump parser, the INI editor, the manifest writer and the
+  patch-spec validator. The property is not "accepts good input" — it is that
+  malformed input produces a *defined* failure: a `ValueError`, a
+  `MinidumpError`, or a value. A raw `struct.error`, `IndexError` or unbounded
+  allocation is a test failure. For a tool whose job is parsing untrusted legacy
+  binaries, that is the security posture, stated as an executable check.
+- **A coverage gate (E61).** `fail_under = 65` in `[tool.coverage.report]`, run on
+  Python 3.12 in CI. `shim_builder.py` is excluded and the reason is recorded: it
+  emits machine code as bytes, so line coverage measures which bytes were
+  assembled rather than whether the output is right — the DLL is compared
+  byte-for-byte against a known-good build instead. At 1,033 statements it would
+  otherwise drag the total from 68% to 51% and hide real gaps.
+- **Dependabot and a dependency audit (E65).** Weekly pip and GitHub Actions
+  updates, monthly Cargo, and a `pip-audit` job that fails on a known advisory.
+  The audit runs without `--strict` because gentool is deliberately not on PyPI,
+  so the editable install is un-auditable and `--strict` would fail forever.
 - **`MANIFEST.json` on every release (E47).** `tools/make_manifest.py` records the
   name, size and SHA-256 of every artifact, plus the version, commit and target
   platform. It is deterministic — sorted, and no wall-clock time unless

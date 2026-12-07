@@ -66,6 +66,12 @@ jobs:
       - name: Run the platform-independent test suite
         run: python -m pytest tests -q
 
+      - name: Coverage gate
+        if: matrix.python-version == '3.12'
+        run: |
+          # fail_under lives in [tool.coverage.report]; the gate can only ratchet up.
+          python -m pytest tests -q --cov --cov-report=term
+
   gui-check:
     # Type-checks the native Win32 GUI. It had no CI coverage at all, so a Rust
     # change could not fail until a release build. --emit=metadata checks the
@@ -83,6 +89,31 @@ jobs:
         run: |
           rustc --edition 2021 --emit=metadata --out-dir "$env:RUNNER_TEMP\guicheck" src\gentool_gui\main.rs
           if ($LASTEXITCODE -ne 0) { throw "GUI type-check failed" }
+
+  dependency-audit:
+    # Fails when a dependency has a known advisory. A tool that parses untrusted
+    # binaries is a poor place for a stale parser.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the project and pip-audit
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install "pip-audit>=2.7"
+
+      - name: Audit runtime dependencies
+        # Not --strict: gentool is deliberately not on PyPI, so the editable
+        # install is un-auditable and --strict would treat that as a failure
+        # forever. --skip-editable excludes it and real advisories still fail.
+        run: pip-audit --desc --skip-editable
 
   windows-build-and-test:
     runs-on: windows-latest

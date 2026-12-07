@@ -22,13 +22,24 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
 | Total audit findings | 36 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **E48 signing gate in CI · E44 multi-arch stubs** |
+| Next batch | **E48 signing gate · E44 multi-arch · E46 installer completeness** |
 
 ## The blocking defects, in one line each
 
 1. ~~**The CLI cannot start on any non-Windows platform.**~~ **Fixed in Batch 1.1.**
 2. ~~**`patch-pe` is not atomic.**~~ **Fixed in Batch 1.2.**
 3. ~~**The SHA-256 patch guard is dead code.**~~ **Fixed in Batch 1.2.**
+
+## Phase 7 — assurance (in progress)
+
+| Item | State |
+|---|---|
+| E61 — coverage gate at 65% | done |
+| E62 — property-based parser tests | done, 11 properties |
+| E65 — Dependabot + `pip-audit` job | done |
+| E67 — lint gate | done (Phase 1) |
+| E63 — golden files · E64 — perf test · E66 — threat model · E68 — arg help | pending |
+| CI jobs | **5** (lint, test-pure ×4, gui-check, dependency-audit, windows) |
 
 ## Phase 5 — release hardening (in progress)
 
