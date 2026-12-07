@@ -392,7 +392,6 @@ class GentoolCoreTests(unittest.TestCase):
                     {
                         "app_name": "GentoolUnitApp",
                         "version": "1.0.0",
-                        "version": "1.0.0",
                         "publisher": "gentool-tests",
                         "default_dir": str(td_p / "InstalledApp"),
                         "main_exe": "app.exe",
@@ -572,7 +571,6 @@ class GentoolCoreTests(unittest.TestCase):
                 json.dumps(
                     {
                         "app_name": "WritableDirTest",
-                        "version": "1.0.0",
                         "version": "1.0.0",
                         "default_dir": str(td_p / "Out"),
                         "main_exe": "app.exe",
