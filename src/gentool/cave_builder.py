@@ -96,7 +96,9 @@ def inject_code_cave(
     if not code:
         raise ValueError("code must not be empty")
     raw = bytearray(path.read_bytes())
-    pe = _load(bytes(raw))
+    # Parse once to validate the target before writing into it; the handle
+    # itself is not needed here (cave search re-reads the file).
+    _load(bytes(raw))
     chosen = cave
     if chosen is None:
         caves = find_code_caves(path, min_size=max(min_size, len(code)))

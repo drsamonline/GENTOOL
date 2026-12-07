@@ -216,7 +216,8 @@ def inspect_com_server(path: pathlib.Path, discover: bool = False) -> Dict[str, 
 
 
 def _identity_name(app_name: str) -> str:
-    stem = pathlib.Path(app_name).stem
+    # See manifest._identity_name: the target is always a Windows path.
+    stem = pathlib.PureWindowsPath(app_name).stem
     clean = "".join(c for c in stem if c in _NAME_OK) or "LegacyApp"
     return f"Gentool.SxS.{clean}"
 
@@ -244,7 +245,7 @@ def _render_class(com_class: Dict[str, Any]) -> str:
     ty_attributes = [
         f"tlbid={quoteattr(tlbid)}",
         f"version={quoteattr(version)}",
-        f"helpdir=\"\"",
+        'helpdir=""',
         f"resourceid={quoteattr(str(typelib.get('resource_id', 0)))}",
         "flags=\"HASDISKIMAGE\"",
     ]

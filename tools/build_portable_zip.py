@@ -7,7 +7,6 @@ repeated builds from the same tree produce byte-identical archives.
 
 import argparse
 import pathlib
-import sys
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent

@@ -1,14 +1,16 @@
 """Live Win32 UI diagnostic verifier for legacy Windows desktop applications."""
 
 import ctypes
-import ctypes.wintypes as wt
 import pathlib
 import subprocess
 import time
 from typing import Any, Dict, List
 
-u32 = ctypes.windll.user32
-WNDENUMPROC = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+from ._win32 import KERNEL32 as k32
+from ._win32 import USER32 as u32
+from ._win32 import LazyFuncType, wt
+
+WNDENUMPROC = LazyFuncType(wt.BOOL, wt.HWND, wt.LPARAM)
 
 GWL_STYLE = -16
 GWL_EXSTYLE = -20
@@ -101,7 +103,6 @@ def _child_pids(parent_pid: int) -> List[int]:
             ("szExeFile", wt.WCHAR * 260),
         ]
 
-    k32 = ctypes.windll.kernel32
     snap = k32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
     if snap in (-1, 0, ctypes.c_void_p(-1).value):
         return []
@@ -121,7 +122,6 @@ def _child_pids(parent_pid: int) -> List[int]:
 
 def _terminate_pid(pid: int) -> None:
     PROCESS_TERMINATE = 0x0001
-    k32 = ctypes.windll.kernel32
     h = k32.OpenProcess(PROCESS_TERMINATE, False, pid)
     if h:
         try:
@@ -133,7 +133,6 @@ def _terminate_pid(pid: int) -> None:
 def _wait_pid_exit(pid: int, timeout: float = 3.0) -> None:
     """Block until a terminated child is really gone, so its image is unlocked."""
     SYNCHRONIZE = 0x00100000
-    k32 = ctypes.windll.kernel32
     handle = k32.OpenProcess(SYNCHRONIZE, False, pid)
     if not handle:
         return

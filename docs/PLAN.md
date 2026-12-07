@@ -54,7 +54,7 @@ After the push, the commit is the baseline; every later batch is a revert away.
 The tool cannot be trusted with a user's binaries until E1–E12 land. This phase
 is pure hardening: no new features, no UI work.
 
-### Batch 1.1 — Cross-platform import (E1, E11, E12)
+### Batch 1.1 — Cross-platform import (E1, E11, E12) — **DONE**
 
 - Lazy Windows bindings in `shortcut.py`, `ui_verifier.py`; `IS_WINDOWS`
   constant; a `require_windows(what)` helper.
@@ -66,6 +66,10 @@ is pure hardening: no new features, no UI work.
 and exits 0; `scan`, `inspect-pe`, `is6-list`, `is6-extract`, `diff-pe`,
 `detect-archive`, `msi-list`, `triage-dmp` all print `--help` and run against
 fixtures; the ubuntu CI job is green.
+
+**Met:** `--version` → rc 0; all 29 subcommands answer `--help`; a real scan of a
+PE32 fixture returns imports and risk APIs; 39 tests pass and 16 skip on Linux;
+`ruff` is clean; `lint` and `test-pure` jobs added.
 
 ### Batch 1.2 — Atomic, verified patching (E2, E3, E8)
 

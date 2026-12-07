@@ -32,7 +32,11 @@ _NAME_OK = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-
 
 
 def _identity_name(executable: str | None) -> str:
-    stem = pathlib.Path(executable).stem if executable else "LegacyApp"
+    # PureWindowsPath, not Path: a manifest always describes a Windows PE, and on
+    # a POSIX host Path does not treat "\\" as a separator, so
+    # "C:\\Legacy App\\setup.exe" would yield the stem "C:\\Legacy App\\setup"
+    # and an assembly identity of "Gentool.Compat.CLegacyAppsetup".
+    stem = pathlib.PureWindowsPath(executable).stem if executable else "LegacyApp"
     clean = "".join(c for c in stem if c in _NAME_OK) or "LegacyApp"
     return f"Gentool.Compat.{clean}"
 
@@ -123,7 +127,7 @@ def has_embedded_manifest(exe_path: pathlib.Path) -> bool | None:
             for entry in resources.entries or []:
                 if entry.id == 24:  # RT_MANIFEST
                     for item in entry.directory.entries:
-                        for lang in item.directory.entries:
+                        if item.directory.entries:
                             return True
         finally:
             pe.close()

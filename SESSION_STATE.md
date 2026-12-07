@@ -17,20 +17,29 @@ Before this batch the repository was **empty** — zero commits, no branches.
 |---|---|
 | Version | 1.4.0 |
 | Phases 1–4 (ROADMAP.md) | Delivered |
-| Blocking defects | **3** — see [docs/AUDIT.md](docs/AUDIT.md) |
-| Total audit findings | 32 |
+| Blocking defects | **2** — A1 fixed in Batch 1.1; A2 (atomic patching) and A3 (SHA guard) remain |
+| Total audit findings | 34 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **1.1 — cross-platform import (E1, E11, E12)** |
+| Next batch | **1.2 — atomic, verified patching (E2, E3, E8)** |
 
-## The three blocking defects, in one line each
+## The blocking defects, in one line each
 
-1. **The CLI cannot start on any non-Windows platform.** `shortcut.py` and
-   `ui_verifier.py` call `ctypes.WinDLL` / `ctypes.windll` at import time, so
-   `gentool --version` exits 1 on Linux, macOS, Docker and Linux-side WSL.
+1. ~~**The CLI cannot start on any non-Windows platform.**~~ **Fixed in Batch 1.1.**
 2. **`patch-pe` is not atomic.** A mismatch on the *n*-th file aborts with files
    1..*n*-1 already written and no rollback.
 3. **The SHA-256 patch guard is dead code.** Without `orig_sha256` in the spec,
    the verification branch never runs.
+
+## Batch 1.1 — cross-platform import (done)
+
+| Item | State |
+|---|---|
+| E1 — lazy Windows bindings | done, `src/gentool/_win32.py` |
+| E11 — cross-platform test split | done, `tests/test_pure.py`, 16 skips on non-Windows |
+| E12 — CI lint + test-pure jobs | done, 3 jobs total |
+| Linux suite | **39 passed, 16 skipped** |
+| `ruff check src tools tests` | clean |
+| New findings while fixing | C14 (POSIX path semantics), C15 (GUID width) |
 
 ## Verification of this batch
 

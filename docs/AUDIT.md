@@ -28,9 +28,9 @@ find is not an audit.
 |---|---|
 | S1 — Blocking | 3 |
 | S2 — Major | 7 |
-| S3 — Moderate | 13 |
+| S3 — Moderate | 15 |
 | S4 — Minor | 9 |
-| **Total** | **32** |
+| **Total** | **34** |
 
 The headline: **the toolkit works on the machine it was built on and nowhere
 else, and its most destructive verb (patch-pe) is not atomic.** Both are fixable
@@ -40,7 +40,7 @@ in a single focused batch.
 
 ## S1 — Blocking
 
-### A1. The CLI cannot start on any non-Windows platform
+### A1. The CLI cannot start on any non-Windows platform — **FIXED in Batch 1.1**
 
 `src/gentool/shortcut.py` and `src/gentool/ui_verifier.py` call
 `ctypes.WinDLL(...)` / `ctypes.windll.user32` **at module import time**. There is
@@ -68,10 +68,16 @@ Linux CI, Docker, and WSL users get a traceback instead of a CLI. Eight of the
 `scan`, `inspect-pe`, `is6-list`, `is6-extract`, `diff-pe`, `detect-archive`,
 `msi-list`, `triage-dmp` — and they are unreachable off Windows for no reason.
 
-**Fix.** Move the DLL handles behind a lazy accessor guarded by
-`if sys.platform == "win32"`, and raise a clear `RuntimeError("... requires
-Windows")` only when a Windows-only code path is actually entered. Keep
-`gentool --version` and the pure-Python subcommands working everywhere.
+**Fix (applied).** New `src/gentool/_win32.py` provides `IS_WINDOWS`,
+`require_windows(what)` and `LazyDLL`, which resolves a DLL on first attribute
+access instead of at import. `shortcut.py` and `ui_verifier.py` now bind through
+it; `WNDENUMPROC` is a deferred `LazyFuncType`; the ole32 prototype block moved
+into `_configure_prototypes()`; and `GUID` parses its own text in pure Python
+instead of calling `CLSIDFromString` at import.
+
+Verified on Linux: `gentool --version` → `gentool 1.4.0`, rc=0; all 29
+subcommands answer `--help`; a real `scan` of a PE32 fixture returns imports,
+risk APIs and INI keys. `tests/test_pure.py` now guards the whole surface.
 
 ### A2. `patch-pe` is not atomic and leaves a half-patched application
 
@@ -417,6 +423,39 @@ pushed.
 the positive one that follows it (`metrics == (1024, 768)` after
 `ScreenMetrics=1`), with a comment explaining why. The shim's behaviour is still
 covered; only an assertion that cannot hold on a 1024×768 host is gone.
+
+### C14. Assembly identities derived with POSIX path semantics
+
+`manifest._identity_name()` and `sxs._identity_name()` both called
+`pathlib.Path(executable).stem`. Off Windows, `Path` does not treat `\` as a
+separator, so a Windows path is one long filename:
+
+```console
+$ manifest.build_manifest("C:\\Legacy App\\setup.exe")
+identity name -> Gentool.Compat.CLegacyAppsetup    # expected Gentool.Compat.setup
+```
+
+**Impact.** On any POSIX host the synthesised manifest and SxS manifest carry a
+garbage assembly identity. Since the target of both functions is always a
+Windows PE, Windows path rules are the correct ones regardless of host OS.
+
+**Fix (applied).** `pathlib.PureWindowsPath`. Guarded by
+`WindowsPathSemanticsTests`.
+
+### C15. `GUID` and `HRESULT` used platform-dependent widths
+
+The struct declared `("Data1", wt.DWORD)`, and `ctypes.wintypes.DWORD` is
+`c_ulong` — **8 bytes on LP64 Linux**, 4 on Windows. `HRESULT = ctypes.c_long`
+had the same problem. Off Windows the structure was therefore 24 bytes instead
+of the 16 the ABI requires, and every field was misaligned.
+
+This was invisible while the module could not import off Windows at all; it
+surfaced the moment A1 was fixed and the layout was compared against a
+reference.
+
+**Fix (applied).** Fixed-width fields (`c_uint32` / `c_uint16`) and
+`HRESULT = ctypes.c_int32`. `bytes(GUID(x))` is now asserted equal to
+`uuid.UUID(x).bytes_le` for six vectors, and `sizeof(GUID) == 16` is a test.
 
 ---
 

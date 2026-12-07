@@ -6,7 +6,40 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **The CLI now starts on every platform (audit A1, the worst defect in 1.4.0).**
+  `shortcut.py` and `ui_verifier.py` called `ctypes.WinDLL` / `ctypes.windll` at
+  import time, so `import gentool` and `gentool --version` raised
+  `AttributeError: module 'ctypes' has no attribute 'WinDLL'` on Linux, macOS,
+  Docker and Linux-side WSL. New `src/gentool/_win32.py` provides `IS_WINDOWS`,
+  `require_windows()` and a `LazyDLL` that resolves on first use; `WNDENUMPROC`
+  is a deferred `LazyFuncType`; the ole32 prototypes moved into
+  `_configure_prototypes()`; and `GUID` parses its own text instead of calling
+  `CLSIDFromString` during import. A Windows-only command now fails with
+  `RuntimeError: ... requires Windows` naming the commands that do work.
+- **`GUID` and `HRESULT` were platform-dependent (C15).** `wintypes.DWORD` is
+  `c_ulong`, 8 bytes on LP64 Linux, so the structure was 24 bytes off Windows
+  instead of 16. Fields are now fixed-width and `bytes(GUID(x))` is asserted
+  equal to `uuid.UUID(x).bytes_le`.
+- **Assembly identities used POSIX path rules (C14).** `manifest._identity_name`
+  and `sxs._identity_name` used `pathlib.Path`, so on a POSIX host
+  `C:\Legacy App\setup.exe` produced the identity `Gentool.Compat.CLegacyAppsetup`.
+  Both now use `PureWindowsPath`, which is correct because the target is always
+  a Windows PE.
+- **Dead code cleared.** An unused `pe` binding in `inject_code_cave`, an unused
+  `fixups_va` list in the PE fixture, an unused `uuid` import, and an unused
+  loop variable in `manifest` (B007, replaced with an existence test).
+
 ### Added
+- **`tests/test_pure.py`** — 39 platform-independent tests covering the import
+  surface, the lazy DLL bindings, GUID byte layout against `uuid`, Windows path
+  semantics for assembly identities, and the `--help` response of all 29
+  subcommands. The suite previously could not even be collected off Windows.
+- **Two CI jobs that would have caught A1 on the first push**: `lint` (ruff on
+  Ubuntu) and `test-pure` (Ubuntu, Python 3.10/3.11/3.12/3.13, running the whole
+  suite).
+- **`[tool.ruff]`** in `pyproject.toml` with ruff's error set (`E4,E7,E9,F,B`)
+  plus per-file ignores. The repository is lint-clean under it.
 - **Documentation foundation**: [docs/AUDIT.md](docs/AUDIT.md) (30 findings with
   reproductions), [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) (68 prioritised
   improvements), [docs/PLAN.md](docs/PLAN.md) (phases, batches, acceptance

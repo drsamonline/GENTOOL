@@ -5,49 +5,89 @@ dependencies; no pywin32 or comtypes install required.
 """
 
 import ctypes
-import ctypes.wintypes as wt
 import pathlib
 from typing import Any, Dict
 
-ole32 = ctypes.WinDLL("ole32", use_last_error=True)
-shell32 = ctypes.WinDLL("shell32")
+from ._win32 import OLE32 as ole32
+from ._win32 import require_windows, wt
 
-HRESULT = ctypes.c_long
+# HRESULT is a 32-bit signed integer in the Win32 ABI. c_long would be
+# 8 bytes on LP64 Linux, so pin the width explicitly.
+HRESULT = ctypes.c_int32
 COINIT_APARTMENTTHREADED = 0x2
 CLSCTX_INPROC_SERVER = 0x1
 SW_SHOWNORMAL = 1
 
 
 class GUID(ctypes.Structure):
+    # Fixed-width fields, not wt.DWORD/wt.WORD: wintypes maps those to c_ulong
+    # and c_ushort, and c_ulong is 8 bytes on LP64 Linux, which would make the
+    # structure 24 bytes off Windows instead of the 16 the ABI requires.
     _fields_ = [
-        ("Data1", wt.DWORD),
-        ("Data2", wt.WORD),
-        ("Data3", wt.WORD),
+        ("Data1", ctypes.c_uint32),
+        ("Data2", ctypes.c_uint16),
+        ("Data3", ctypes.c_uint16),
         ("Data4", ctypes.c_ubyte * 8),
     ]
 
     def __init__(self, text: str | None = None) -> None:
         super().__init__()
         if text:
-            ole32.CLSIDFromString(ctypes.c_wchar_p(text), ctypes.byref(self))
+            self._parse(text)
+
+    def _parse(self, text: str) -> None:
+        """Fill the structure from "{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}".
+
+        Parsed in pure Python rather than through ole32.CLSIDFromString, so a
+        module-level GUID constant does not pull in COM at import time.
+        """
+        cleaned = text.strip().strip("{}").replace("-", "")
+        if len(cleaned) != 32:
+            raise ValueError(f"Malformed GUID: {text!r}")
+        try:
+            raw = bytes.fromhex(cleaned)
+        except ValueError:
+            raise ValueError(f"Malformed GUID: {text!r}") from None
+        # The first three fields are written as big-endian hex numerals in the
+        # text and held as native integers, so parse the digits directly. Reading
+        # them little-endian would swap each field a second time.
+        self.Data1 = int(cleaned[0:8], 16)
+        self.Data2 = int(cleaned[8:12], 16)
+        self.Data3 = int(cleaned[12:16], 16)
+        for i, byte in enumerate(raw[8:16]):
+            self.Data4[i] = byte
 
 
 CLSID_SHELLLINK = GUID("{00021401-0000-0000-C000-000000000046}")
 IID_ISHELLLINKW = GUID("{000214F9-0000-0000-C000-000000000046}")
 IID_IPERSISTFILE = GUID("{0000010B-0000-0000-C000-000000000046}")
 
-ole32.CoInitializeEx.argtypes = [ctypes.c_void_p, wt.DWORD]
-ole32.CoInitializeEx.restype = HRESULT
-ole32.CoCreateInstance.argtypes = [
-    ctypes.POINTER(GUID),
-    ctypes.c_void_p,
-    wt.DWORD,
-    ctypes.POINTER(GUID),
-    ctypes.POINTER(ctypes.c_void_p),
-]
-ole32.CoCreateInstance.restype = HRESULT
-ole32.CoUninitialize.argtypes = []
-ole32.CoUninitialize.restype = None
+_prototypes_configured = False
+
+
+def _configure_prototypes() -> None:
+    """Declare the ole32 signatures once, on first real use.
+
+    Doing this at import time would force ole32.dll to load, which fails off
+    Windows and defeats the lazy bindings.
+    """
+    global _prototypes_configured
+    if _prototypes_configured:
+        return
+    require_windows("create_shim_shortcut")
+    ole32.CoInitializeEx.argtypes = [ctypes.c_void_p, wt.DWORD]
+    ole32.CoInitializeEx.restype = HRESULT
+    ole32.CoCreateInstance.argtypes = [
+        ctypes.POINTER(GUID),
+        ctypes.c_void_p,
+        wt.DWORD,
+        ctypes.POINTER(GUID),
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    ole32.CoCreateInstance.restype = HRESULT
+    ole32.CoUninitialize.argtypes = []
+    ole32.CoUninitialize.restype = None
+    _prototypes_configured = True
 
 # IShellLinkW vtable slots (after the three IUnknown slots).
 SL_GET_PATH = 3
@@ -91,6 +131,8 @@ def create_shim_shortcut(
 
     Returns a summary dict describing the shortcut, launcher command line, and target.
     """
+    require_windows("create_shim_shortcut")
+    _configure_prototypes()
     target_exe = pathlib.Path(target_exe).resolve()
     if not target_exe.is_file():
         raise FileNotFoundError(f"Target executable not found: {target_exe}")

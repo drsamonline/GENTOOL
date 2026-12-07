@@ -11,11 +11,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
-import uuid
 import zipfile
 import zlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+IS_WINDOWS = sys.platform == "win32"
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
@@ -759,6 +759,7 @@ class GentoolCoreTests(unittest.TestCase):
             none_dpi = manifest.build_manifest("x.exe", dpi="none", long_path_aware=False)
             self.assertNotIn("dpiAware", none_dpi)
             self.assertNotIn("longPathAware", none_dpi)
+    @unittest.skipUnless(IS_WINDOWS, "asserts against the real Windows system directory")
     def test_18_dependency_resolver_flags_missing_runtimes(self):
         self.assertIn("msvbvm60.dll", dep_resolver.RUNTIME_CATALOG)
         self.assertTrue(dep_resolver.RUNTIME_CATALOG["msvbvm60.dll"]["url"])
@@ -781,7 +782,7 @@ class GentoolCoreTests(unittest.TestCase):
             self.assertTrue(any("SysWOW64" in p for p in res["searched"]))
             self.assertTrue(any("System32" in p for p in res["searched"]))
 
-            exe = _build_synthetic_pe32_with_reloc(app / "legacy.exe")
+            _build_synthetic_pe32_with_reloc(app / "legacy.exe")
             report = dep_resolver.audit_dependencies(app)
             self.assertEqual(report["target"], str(app))
             self.assertEqual([b["file"] for b in report["binaries"]], ["legacy.exe"])
@@ -1467,6 +1468,7 @@ class GentoolCoreTests(unittest.TestCase):
             with self.assertRaises(dmp.MinidumpError):
                 dmp.triage_dump(bad)
 
+    @unittest.skipUnless(IS_WINDOWS, "needs the .NET Framework x64 csc.exe")
     def test_33_packager_signs_stub_before_overlay(self):
         with tempfile.TemporaryDirectory() as td:
             td_p = pathlib.Path(td)

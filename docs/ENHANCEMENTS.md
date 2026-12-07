@@ -31,7 +31,7 @@ These are the audit's S1/S2 findings plus the guards that stop them recurring.
 
 | ID | Enhancement | Impact | Effort |
 |---|---|---|---|
-| **E1** | **Lazy Windows bindings.** Move every `ctypes.WinDLL` / `windll` handle behind a `_win()` accessor that raises `RuntimeError("... requires Windows")` only when a Windows-only path runs. Add a `IS_WINDOWS` constant. | `gentool --version` and 8 pure-Python subcommands work on Linux, macOS, Docker, WSL. Unblocks Linux CI. | S |
+| **E1 — DONE** | **Lazy Windows bindings.** Move every `ctypes.WinDLL` / `windll` handle behind a `_win()` accessor that raises `RuntimeError("... requires Windows")` only when a Windows-only path runs. Add a `IS_WINDOWS` constant. | `gentool --version` and 8 pure-Python subcommands work on Linux, macOS, Docker, WSL. Unblocks Linux CI. | S |
 | **E2** | **Two-phase, atomic patching.** Validate every file and every region in the spec, then write. On any failure, write nothing. Wrap the write phase so an `OSError` restores files already written. | `patch-pe` can no longer leave a half-patched application. | M |
 | **E3** | **Mandatory SHA-256 locks.** Require `orig_sha256` and `patched_sha256` per entry; fail when absent, when `orig_sha256` does not match the file, or when the result does not match `patched_sha256`. | The "SHA-256-locked" promise becomes true. | S |
 | **E4** | **Allow-list INI keys.** Replace the suffix regex with an explicit key list (`WindowLeft`, `WindowTop`, `MainX`, `MainY`, `PosX`, `PosY`, …) plus `--key` to extend it. One shared compiled pattern in `ini_keys.py`. | `Delay=5000` stops becoming `Delay=80`. | S |
@@ -41,8 +41,8 @@ These are the audit's S1/S2 findings plus the guards that stop them recurring.
 | **E8** | **Atomic file writes everywhere.** One `atomic_write(path, data)` helper: temp file in the same directory, `fsync`, `os.replace`. Use it in `pe_patcher`, `is6_cab`, `ini_sanitizer`, `manifest`, `sxs`. | A crash mid-write can no longer truncate a user's binary. | S |
 | **E9** | **Report unparsed binaries.** Collect `{file, error}` into `report["unparsed"]`; show the count in text output; `--strict` exits non-zero when anything could not be read. | "0 risks" can no longer mean "I could not read your files". | S |
 | **E10** | **Bounds-check the IS6 header.** Validate `dir_count` / `file_count` against buffer length per entry; raise `ValueError("data1.hdr truncated at offset …")`. | A truncated or hostile `data1.hdr` gives a clear error, not `struct.error`. | S |
-| **E11** | **Cross-platform test split.** Mark Windows-only tests with a skip guard; add `tests/test_pure.py` for PE/CAB/INI/DMP/SARIF that runs anywhere. | 35 tests can run in Linux CI instead of 0. | M |
-| **E12** | **CI that would have caught E1.** Add a `lint` job (ubuntu, ruff) and a `test-pure` job (ubuntu, Python 3.10/3.11/3.12/3.13). Keep the Windows job for shim/launcher/live-UI. | The class of bug in E1 is caught on push. | S |
+| **E11 — DONE** | **Cross-platform test split.** Mark Windows-only tests with a skip guard; add `tests/test_pure.py` for PE/CAB/INI/DMP/SARIF that runs anywhere. | 35 tests can run in Linux CI instead of 0. | M |
+| **E12 — DONE** | **CI that would have caught E1.** Add a `lint` job (ubuntu, ruff) and a `test-pure` job (ubuntu, Python 3.10/3.11/3.12/3.13). Keep the Windows job for shim/launcher/live-UI. | The class of bug in E1 is caught on push. | S |
 
 ---
 

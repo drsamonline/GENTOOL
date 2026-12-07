@@ -94,7 +94,6 @@ def build_broken_win7_test_exe(out_path: pathlib.Path) -> pathlib.Path:
     }
 
     code = bytearray()
-    fixups_va = []
 
     def push_imm32(val: int) -> None:
         code.append(0x68)
