@@ -506,10 +506,17 @@ class PackagingConfigTests(unittest.TestCase):
             with self.assertRaises(config.ConfigError):
                 config.load_patch_config(cfg)
 
-    def test_resolve_dir_relative_and_absolute(self):
+    def test_resolve_dir_relative(self):
         base = pathlib.Path("/tmp/base")
         self.assertEqual(config.resolve_dir(base, "src"), (base / "src").resolve())
-        self.assertEqual(config.resolve_dir(base, "/abs/path"), pathlib.Path("/abs/path"))
+
+    def test_resolve_dir_absolute(self):
+        # Built with the host flavour: pathlib.Path("/abs") is not absolute on
+        # Windows, which is exactly the distinction this function must respect.
+        absolute = pathlib.Path("/abs/path")
+        if not absolute.is_absolute():
+            absolute = pathlib.Path("C:/abs/path")
+        self.assertEqual(config.resolve_dir(pathlib.Path("/tmp/base"), str(absolute)), absolute)
 
     def test_cli_reports_a_bad_config_without_a_traceback(self):
         with tempfile.TemporaryDirectory() as td:

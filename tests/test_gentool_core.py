@@ -392,6 +392,7 @@ class GentoolCoreTests(unittest.TestCase):
                     {
                         "app_name": "GentoolUnitApp",
                         "version": "1.0.0",
+                        "version": "1.0.0",
                         "publisher": "gentool-tests",
                         "default_dir": str(td_p / "InstalledApp"),
                         "main_exe": "app.exe",
@@ -428,6 +429,7 @@ class GentoolCoreTests(unittest.TestCase):
                 json.dumps(
                     {
                         "app_name": "GentoolUnitApp",
+                        "version": "1.0.0",
                         "default_dir": str(target_dir),
                         "marker_exe": "app.exe",
                         "ini_file": "app.ini",
@@ -570,6 +572,7 @@ class GentoolCoreTests(unittest.TestCase):
                 json.dumps(
                     {
                         "app_name": "WritableDirTest",
+                        "version": "1.0.0",
                         "version": "1.0.0",
                         "default_dir": str(td_p / "Out"),
                         "main_exe": "app.exe",
@@ -1111,6 +1114,7 @@ class GentoolCoreTests(unittest.TestCase):
             cfg = td_p / "setup.json"
             cfg.write_text(json.dumps({
                 "app_name": "SplitTest",
+                "version": "1.0.0",
                 "source_dir": "src",
                 "main_exe": "app.exe",
                 "default_dir": str(td_p / "installed"),
@@ -1536,6 +1540,7 @@ class GentoolCoreTests(unittest.TestCase):
                 json.dumps(
                     {
                         "app_name": "SignTest",
+                        "version": "1.0.0",
                         "source_dir": "src",
                         "main_exe": "app.exe",
                         "default_dir": str(td_p / "installed"),
