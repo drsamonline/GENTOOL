@@ -46,3 +46,48 @@ python src\gentool_cli.py build-patcher --config examples\sample_patch_config.js
 ```
 
 Supports interactive UI or `LegacyApp_Patch.exe /S --target=C:\LegacyApp` (and automatic INI coordinate clamping when `ini_file` is configured).
+
+## Compiler discovery
+
+The x64 stubs are compiled with whatever C# compiler is available. Search order:
+
+1. `GENTOOL_CSC` — full path to a compiler, for pinning a specific one.
+2. `csc.exe` on `PATH`.
+3. `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe` (the classic location).
+4. `%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe` (32-bit Framework).
+5. Roslyn `csc.exe` under Visual Studio or Build Tools.
+6. The .NET SDK's managed `csc.dll`, run through `dotnet exec`.
+
+So a machine with only the .NET SDK, or an ARM64 install with no Framework, can
+still build. When nothing is found the error lists every location searched and
+names the remedies. A failed compilation reports the last 20 lines of compiler
+output and the command that produced it.
+
+## Configuration validation
+
+Both configs are validated before anything is compiled or written. A missing or
+mistyped key produces a message naming the file and the key, and the CLI exits
+`2`:
+
+```text
+error: setup config setup.json is missing required key(s): default_dir,
+main_exe, source_dir, version. Expected at least: app_name, default_dir,
+main_exe, source_dir, version.
+```
+
+Required keys:
+
+| Config | Required |
+|---|---|
+| Setup | `app_name`, `version`, `default_dir`, `main_exe`, `source_dir` |
+| Patch | `app_name`, `default_dir`, `marker_exe`, `layers[]` with `source_dir` |
+
+`layers[].policy` must be one of `update_always`, `create_if_missing`,
+`overwrite_if_newer`, `never`. `split_size`, when present, must be at least 1024
+bytes. Relative paths resolve against the config file's own directory.
+
+## Rebuilding with fewer spans
+
+Span files are named `<stem>.gtpak.001`, `002`, … A rebuild deletes the previous
+set first, so shrinking a 4-part installer to 2 parts cannot leave orphans for
+the stub to pick up. The removed paths are reported as `removed_stale_volumes`.

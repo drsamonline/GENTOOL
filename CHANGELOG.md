@@ -7,6 +7,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
+- **Packaging no longer hardcodes one compiler (B3).** `CSC_X64` was a single
+  path; `packager.find_csc()` now searches `GENTOOL_CSC`, `PATH`, the .NET
+  Framework x64 and x86 compilers, Roslyn inside Visual Studio / Build Tools,
+  and the SDK's `csc.dll` via `dotnet exec`. ARM64, SDK-only and non-`C:`
+  installs can build.
+- **Compiler diagnostics are no longer discarded (B4).** A failed build reported
+  only `exit code 1`; it now reports the last 20 lines of compiler output and
+  the command used.
+- **Configs are validated before a build (B5).** A missing key raised
+  `KeyError: 'source_dir'` from inside the library. New `src/gentool/config.py`
+  raises `ConfigError` naming the file and the key, and the CLI prints
+  `error: ...` and exits 2.
+- **Stale installer spans are cleaned up (C4).** Rebuilding a 4-part installer as
+  a 2-part one left `.gtpak.003` and `.gtpak.004` behind for the stub to find.
+  `_clean_volumes()` removes the previous set and reports what it removed.
 - **`sanitize-ini` no longer rewrites unrelated keys (B1).** The coordinate rule
   matched any key ending in x or y, so `Delay=5000` (milliseconds) became
   `Delay=80`, and `Key`, `Box`, `SizeX`, `MaxY` and `Index` were all exposed. New

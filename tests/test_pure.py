@@ -28,7 +28,16 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 import gentool  # noqa: E402
-from gentool import fsutil, ini_keys, ini_sanitizer, manifest, pe_patcher, sxs  # noqa: E402
+from gentool import (  # noqa: E402
+    config,
+    fsutil,
+    ini_keys,
+    ini_sanitizer,
+    manifest,
+    packager,
+    pe_patcher,
+    sxs,
+)
 from gentool._win32 import IS_WINDOWS as WIN32_FLAG  # noqa: E402
 from gentool._win32 import PORTABLE_COMMANDS, LazyDLL, require_windows  # noqa: E402
 from gentool.shortcut import GUID  # noqa: E402
@@ -431,6 +440,136 @@ class IniKeyAllowListTests(unittest.TestCase):
             self.assertFalse(result["changed"])
             self.assertEqual(result["change_count"], 0)
             self.assertEqual(ini.read_text(encoding="ascii"), "[S]\n\nLeft=10\n\nTop=20\n")
+
+
+class PackagingConfigTests(unittest.TestCase):
+    """E5: a bad config must name the key, not raise KeyError from a library."""
+
+    def _write(self, root, name, payload):
+        path = pathlib.Path(root) / name
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        return path
+
+    def test_missing_setup_keys_are_listed(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = self._write(td, "setup.json", {"app_name": "X"})
+            with self.assertRaises(config.ConfigError) as ctx:
+                config.load_setup_config(cfg)
+            message = str(ctx.exception)
+            self.assertIn("default_dir", message)
+            self.assertIn("source_dir", message)
+            self.assertIn("main_exe", message)
+
+    def test_invalid_json_is_named(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = pathlib.Path(td) / "setup.json"
+            cfg.write_text("{not json", encoding="utf-8")
+            with self.assertRaises(config.ConfigError) as ctx:
+                config.load_setup_config(cfg)
+            self.assertIn("not valid JSON", str(ctx.exception))
+
+    def test_non_object_config_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = pathlib.Path(td) / "setup.json"
+            cfg.write_text("[]", encoding="utf-8")
+            with self.assertRaises(config.ConfigError):
+                config.load_setup_config(cfg)
+
+    def test_split_size_is_validated(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = self._write(td, "setup.json", {
+                "app_name": "X", "version": "1", "default_dir": r"C:\X",
+                "main_exe": "x.exe", "source_dir": "src", "split_size": 12,
+            })
+            with self.assertRaises(config.ConfigError) as ctx:
+                config.load_setup_config(cfg)
+            self.assertIn("at least 1024", str(ctx.exception))
+
+    def test_patch_config_rejects_unknown_policy(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = self._write(td, "patch.json", {
+                "app_name": "X", "default_dir": r"C:\X", "marker_exe": "x.exe",
+                "layers": [{"source_dir": "l1", "policy": "whatever"}],
+            })
+            with self.assertRaises(config.ConfigError) as ctx:
+                config.load_patch_config(cfg)
+            self.assertIn("policy", str(ctx.exception))
+
+    def test_patch_config_requires_layers(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = self._write(td, "patch.json", {
+                "app_name": "X", "default_dir": r"C:\X", "marker_exe": "x.exe",
+                "layers": [],
+            })
+            with self.assertRaises(config.ConfigError):
+                config.load_patch_config(cfg)
+
+    def test_resolve_dir_relative_and_absolute(self):
+        base = pathlib.Path("/tmp/base")
+        self.assertEqual(config.resolve_dir(base, "src"), (base / "src").resolve())
+        self.assertEqual(config.resolve_dir(base, "/abs/path"), pathlib.Path("/abs/path"))
+
+    def test_cli_reports_a_bad_config_without_a_traceback(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = pathlib.Path(td) / "setup.json"
+            cfg.write_text('{"app_name":"X"}', encoding="utf-8")
+            res = _run_cli("build-installer", "--config", str(cfg),
+                           "--out", str(pathlib.Path(td) / "Setup.exe"))
+            self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+            self.assertIn("missing required key", res.stderr)
+            self.assertNotIn("Traceback", res.stderr)
+
+
+class CompilerDiscoveryTests(unittest.TestCase):
+    """E6 and E7: find a compiler, and report its diagnostics when it fails."""
+
+    def test_find_csc_returns_a_command_or_none(self):
+        found = packager.find_csc()
+        if found is None:
+            self.skipTest("no C# compiler on this host")
+        self.assertIsInstance(found, list)
+        self.assertTrue(found)
+
+    @unittest.skipIf(IS_WINDOWS, "exercises the no-compiler path")
+    def test_missing_compiler_names_the_remedy(self):
+        with tempfile.TemporaryDirectory() as td:
+            stub = pathlib.Path(td) / "Stub.cs"
+            stub.write_text("class P { static void Main() {} }", encoding="utf-8")
+            with self.assertRaises(FileNotFoundError) as ctx:
+                packager.compile_x64_stub(stub, pathlib.Path(td) / "Stub.exe")
+            message = str(ctx.exception)
+            self.assertIn("No C# compiler found", message)
+            self.assertIn("GENTOOL_CSC", message)
+
+    def test_missing_stub_source_is_named(self):
+        with self.assertRaises(FileNotFoundError) as ctx:
+            packager.compile_x64_stub(pathlib.Path("/nope/Stub.cs"),
+                                      pathlib.Path("/tmp/Stub.exe"))
+        self.assertIn("Stub source not found", str(ctx.exception))
+
+
+class StaleVolumeTests(unittest.TestCase):
+    """E16: rebuilding with fewer spans must not leave orphans behind."""
+
+    def test_stale_volumes_are_removed(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td) / "App_Setup.exe"
+            base = out.with_suffix("")
+            stale = [base.parent / f"{base.name}.gtpak.{i:03d}" for i in (3, 4)]
+            for path in stale:
+                path.write_bytes(b"old")
+            removed = packager._clean_volumes(out)
+            self.assertEqual(len(removed), 2)
+            for path in stale:
+                self.assertFalse(path.exists())
+
+    def test_other_installers_are_untouched(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td) / "App_Setup.exe"
+            other = pathlib.Path(td) / "Other_Setup.gtpak.001"
+            other.write_bytes(b"keep")
+            packager._clean_volumes(out)
+            self.assertTrue(other.exists())
 
 
 if __name__ == "__main__":

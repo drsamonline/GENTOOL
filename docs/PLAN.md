@@ -99,7 +99,7 @@ coordinate problems reports `changed: false`.
 containing four of them and asserts only the two genuine coordinates change;
 `test_clean_file_reports_no_change` asserts `changed: false`.
 
-### Batch 1.4 — Packaging robustness (E5, E6, E7, E16)
+### Batch 1.4 — Packaging robustness (E5, E6, E7, E16) — **DONE**
 
 - Config schemas + `ConfigError`; compiler discovery chain; captured compiler
   output; stale-volume cleanup.
@@ -108,6 +108,11 @@ containing four of them and asserts only the two genuine coordinates change;
 `ConfigError: setup config … is missing required key 'source_dir'`; a build on a
 machine with only the .NET SDK succeeds via the `dotnet build` path; rebuilding a
 4-part installer as a 2-part one leaves no `.gtpak.003` behind.
+
+**Met:** the CLI prints `error: setup config … is missing required key(s): …`
+and exits 2; `find_csc()` reaches the SDK's `csc.dll` through `dotnet exec`;
+`test_stale_volumes_are_removed` proves the orphan spans are deleted and
+`test_other_installers_are_untouched` proves nothing else is.
 
 ### Batch 1.5 — Honest diagnostics (E9, E10, E17, E18)
 

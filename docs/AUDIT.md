@@ -185,7 +185,7 @@ change the user did not ask for.
 **Fix (applied).** `strip_blank_lines` defaults to `False`; a file with nothing
 to fix now reports `changed: false`, asserted by `test_clean_file_reports_no_change`.
 
-### B3. `packager` hardcodes one `csc.exe` path
+### B3. `packager` hardcodes one `csc.exe` path — **FIXED in Batch 1.4**
 
 ```python
 CSC_X64 = pathlib.Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
@@ -195,30 +195,42 @@ No fallback. The build fails outright on ARM64 Windows, on machines with only
 the .NET SDK installed (no Framework), on systems with only the 32-bit
 Framework, and on any machine where the framework is under `%WINDIR%` elsewhere.
 
-**Fix.** Search in order: `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`,
-then the Roslyn `csc.exe` under Visual Studio / MSBuild, then `dotnet build` with
-a generated project. Report which compiler was chosen.
+**Fix (applied).** `packager.find_csc()` returns a runnable command prefix,
+searching `GENTOOL_CSC`, `PATH`, the Framework x64 and x86 compilers, Roslyn
+inside Visual Studio / Build Tools, and finally the SDK's managed
+`csc.dll` run through `dotnet exec` — so a machine with only the .NET SDK builds.
+When nothing is found the error lists every location searched and names the
+remedies. `GENTOOL_CSC` is the documented override.
 
-### B4. `packager` swallows compiler output
+### B4. `packager` swallows compiler output — **FIXED in Batch 1.4**
 
 `compile_x64_stub()` uses `subprocess.call(cmd)`. On failure the user gets
 `RuntimeError: csc.exe failed with exit code 1` and **none of the compiler's
 diagnostics** — the one thing they need.
 
-**Fix.** `subprocess.run(capture_output=True, text=True)` and put the last ~20
-lines of stdout/stderr into the exception.
+**Fix (applied).** `capture_output=True`; the last 20 non-blank lines of
+stdout+stderr go into the `RuntimeError`, along with the compiler command that
+was used. A compiler that reports success without producing a file is also an
+error now.
 
-### B5. No config validation before a build
+### B5. No config validation before a build — **FIXED in Batch 1.4**
 
 `build_installer` / `build_patcher` read `cfg["source_dir"]`, `cfg["layers"]`,
 `layer["source_dir"]` with no schema check. A missing key produces a raw
 `KeyError: 'source_dir'` traceback from inside a library, which reads like a
 crash rather than "your config is wrong".
 
-**Fix.** Validate against a schema (the repo already ships
-`profiles/schema.json`; add `schemas/setup_config.json` and
-`schemas/patch_config.json`), and raise a `ConfigError` naming the file, the
-key and the expected type.
+**Fix (applied).** New `src/gentool/config.py` with `ConfigError` and
+`load_setup_config()` / `load_patch_config()`, which check required keys, types,
+`split_size`, `layers`, the layer policy enum and the `signing` object, naming
+the file and the key. `build-installer` and `build-patcher` catch it and exit 2
+with `error: ...` instead of a traceback:
+
+```text
+error: setup config setup.json is missing required key(s): default_dir,
+main_exe, source_dir, version. Expected at least: app_name, default_dir,
+main_exe, source_dir, version.
+```
 
 ### B6. `scanner` parses every PE32 binary twice
 
@@ -283,14 +295,16 @@ directory being remediated.
 
 **Fix.** `with path.open("rb") as fh: head = fh.read(4)`.
 
-### C4. `packager` leaves stale volume files
+### C4. `packager` leaves stale volume files — **FIXED in Batch 1.4**
 
 `_write_volumes()` writes `<stem>.gtpak.001…NNN` next to the EXE and never
 removes parts from a previous build. Rebuilding a 4-part installer as a 2-part
 one leaves `.gtpak.003` and `.gtpak.004` behind, and the stub can pick them up.
 
-**Fix.** Delete the existing `<stem>.gtpak.*` set before writing, and record the
-expected part count in the trailer.
+**Fix (applied).** `_clean_volumes()` removes the previous `<stem>.gtpak.*` set
+before new spans are written, and the removed paths are reported in
+`removed_stale_volumes`. Only this installer's own spans are touched —
+`test_other_installers_are_untouched` guards that.
 
 ### C5. Writes to user binaries are not atomic
 

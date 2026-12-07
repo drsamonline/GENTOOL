@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from gentool import __version__
+from gentool.config import ConfigError
 from gentool.cave_builder import (
     build_pic_stub,
     find_code_caves,
@@ -324,13 +325,21 @@ def main() -> int:
 
     if args.cmd == "build-installer":
         stub = repo_root / "src" / "packager_stubs" / "GenericSetupStub.cs"
-        res = build_installer(args.config, args.out, stub)
+        try:
+            res = build_installer(args.config, args.out, stub)
+        except (ConfigError, OSError, ValueError, RuntimeError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
         print(json.dumps(res, indent=2))
         return 0
 
     if args.cmd == "build-patcher":
         stub = repo_root / "src" / "packager_stubs" / "GenericPatchStub.cs"
-        res = build_patcher(args.config, args.out, stub)
+        try:
+            res = build_patcher(args.config, args.out, stub)
+        except (ConfigError, OSError, ValueError, RuntimeError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
         print(json.dumps(res, indent=2))
         return 0
 
