@@ -149,6 +149,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Added
+- **User-facing documentation (E51).**
+  [INSTALLATION.md](docs/INSTALLATION.md), [USER_GUIDE.md](docs/USER_GUIDE.md),
+  [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), [FAQ.md](docs/FAQ.md) and
+  [PRIVACY.md](docs/PRIVACY.md). Troubleshooting is organised by the actual error
+  text the tool prints, so a message can be searched for directly. Privacy states
+  that there is no network code and documents the one optional local log, with
+  the command that proves the claim.
 - **`tools/gen_cli_docs.py` (E50).** `docs/CLI.md` was written by hand and could
   disagree with the program. It is now generated from the argparse tree, a test
   asserts it is current, and the CI lint job runs `--check`. 85 of the 106

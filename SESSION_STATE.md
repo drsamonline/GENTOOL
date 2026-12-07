@@ -22,7 +22,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
 | Total audit findings | 36 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **Phase 6 — user documentation (E51, E52, E53)** |
+| Next batch | **E52 architecture diagram · E53 ADRs · E57 org health files** |
 
 ## The blocking defects, in one line each
 
@@ -35,7 +35,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Item | State |
 |---|---|
 | E50 — generated `docs/CLI.md` + staleness test + CI gate | done |
-| E51 — installation, user guide, troubleshooting, FAQ, privacy | next |
+| E51 — installation, user guide, troubleshooting, FAQ, privacy | done |
 | E52 — architecture diagram · E53 — ADRs | pending |
 
 ## Phase 3.1 — UI foundations (partial)
