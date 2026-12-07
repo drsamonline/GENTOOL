@@ -1,0 +1,24 @@
+{
+  "name": "Legacy Win32 App - Windows 10/11 Compatibility Recipe",
+  "description": "Diagnose the install folder, clamp off-screen INI coordinates, apply a PE patch spec, and create a shim shortcut that launches the app through wincompat32.dll.",
+  "scan": {
+    "threshold": 3200
+  },
+  "ini": {
+    "pattern": "*.ini",
+    "clamp_x": 40,
+    "clamp_y": 80,
+    "replace": {
+      "C:\\LegacyRoot": "C:\\LegacyApp"
+    },
+    "backup": true
+  },
+  "patch": {
+    "spec": "sample_pe_patch_spec.json",
+    "backup": true
+  },
+  "shortcut": {
+    "exe": "app.exe",
+    "name": "LegacyApp (Shim)"
+  }
+}

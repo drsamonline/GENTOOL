@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+.venv/
+.pyruntime/
+.buildcheck/
+
+# Build artifacts & compiled binaries (rebuild via tools/build_all.ps1)
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+bin/*.exe
+bin/*.dll
+!bin/.gitkeep
+
+# Temporary test outputs & backups
+*.gentool_bak
+*.bak_orig
+*.tmp
+temp/
+tmp/
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

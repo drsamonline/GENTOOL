@@ -1,0 +1,37 @@
+name: gentool CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  windows-build-and-test:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .[dev]
+
+      - name: Build 32-bit shim, launcher, and x64 stubs
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_all.ps1 -PythonExe python -SkipGui
+
+      - name: Run gentool unit and live shim tests
+        run: |
+          python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Run repository self-checks
+        run: |
+          python tools\check_repo.py

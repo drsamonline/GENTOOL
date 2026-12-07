@@ -1,0 +1,76 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gentool"
+dynamic = ["version"]
+description = "Universal Windows 10/11 legacy 32-bit compatibility diagnostics, runtime IAT shim, PE patcher, IS6 extractor, and x64 packager toolkit"
+authors = [
+    { name = "Dr. Sohil Momin, BHMS" },
+]
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+keywords = [
+    "windows",
+    "legacy-software",
+    "win32",
+    "compatibility",
+    "pe",
+    "installer",
+    "reverse-engineering",
+    "shim",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Operating System :: Microsoft :: Windows :: Windows 10",
+    "Operating System :: Microsoft :: Windows :: Windows 11",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Rust",
+    "Topic :: Software Development :: Build Tools",
+    "Topic :: System :: Software Distribution",
+    "Topic :: System :: Systems Administration",
+]
+dependencies = [
+    "pefile>=2023.2.7",
+]
+
+[project.urls]
+Homepage = "https://drsamonline.github.io/GENTOOL/"
+Documentation = "https://github.com/drsamonline/GENTOOL/blob/main/docs/CLI.md"
+Repository = "https://github.com/drsamonline/GENTOOL"
+Issues = "https://github.com/drsamonline/GENTOOL/issues"
+Changelog = "https://github.com/drsamonline/GENTOOL/blob/main/CHANGELOG.md"
+Audit = "https://github.com/drsamonline/GENTOOL/blob/main/docs/AUDIT.md"
+Sponsor = "https://github.com/sponsors/drsamonline"
+
+[project.optional-dependencies]
+dev = [
+    "capstone>=5.0.0",
+    "pytest>=7.4",
+]
+lint = [
+    "ruff>=0.6",
+]
+
+[project.scripts]
+gentool = "gentool_cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+packages = ["gentool"]
+py-modules = ["gentool_cli"]
+
+[tool.setuptools.dynamic]
+version = { file = "src/gentool/VERSION" }
+
+[tool.setuptools.package-data]
+gentool = ["VERSION"]

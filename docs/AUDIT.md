@@ -1,0 +1,453 @@
+# gentool 1.4.0 — Audit
+
+**Audited:** 2026-12-07 · **Scope:** the full `gentool-1.4.0` tree as shipped
+(9,233 lines of Python, 1,990 lines of Rust, 1,289 lines of C#, 29 CLI
+subcommands, 35 tests).
+
+Every finding below was reproduced, not inferred. Where a hypothesis did not
+survive testing, it is listed under [Claims I tested and dropped](#claims-i-tested-and-dropped)
+rather than quietly removed — an audit that only reports what it expected to
+find is not an audit.
+
+---
+
+## Severity key
+
+| Level | Meaning |
+|---|---|
+| **S1 — Blocking** | The product does not work, or destroys user data without a way back |
+| **S2 — Major** | Wrong results, silent failure, or a promise in the docs the code does not keep |
+| **S3 — Moderate** | Real defect with a workaround, or a performance/robustness problem users will hit |
+| **S4 — Minor** | Hygiene, style, maintainability |
+
+---
+
+## Summary
+
+| Severity | Count |
+|---|---|
+| S1 — Blocking | 3 |
+| S2 — Major | 7 |
+| S3 — Moderate | 11 |
+| S4 — Minor | 9 |
+| **Total** | **30** |
+
+The headline: **the toolkit works on the machine it was built on and nowhere
+else, and its most destructive verb (patch-pe) is not atomic.** Both are fixable
+in a single focused batch.
+
+---
+
+## S1 — Blocking
+
+### A1. The CLI cannot start on any non-Windows platform
+
+`src/gentool/shortcut.py` and `src/gentool/ui_verifier.py` call
+`ctypes.WinDLL(...)` / `ctypes.windll.user32` **at module import time**. There is
+not one `sys.platform` or `os.name` guard in the entire package:
+
+```console
+$ grep -rn "sys.platform\|os.name" src/gentool/*.py src/gentool_cli.py
+(no matches)
+```
+
+Because `gentool_cli.py` imports both modules at the top, the failure is total:
+
+```console
+$ PYTHONPATH=src python3 -m gentool_cli --help
+  File ".../src/gentool/shortcut.py", line 12, in <module>
+    ole32 = ctypes.WinDLL("ole32", use_last_error=True)
+AttributeError: module 'ctypes' has no attribute 'WinDLL'
+$ echo $?
+1
+```
+
+**Impact.** `gentool --version` fails. `pip install gentool` then `gentool` fails.
+Linux CI, Docker, and WSL users get a traceback instead of a CLI. Eight of the
+29 subcommands are pure-Python PE/cabinet work with no Win32 dependency at all —
+`scan`, `inspect-pe`, `is6-list`, `is6-extract`, `diff-pe`, `detect-archive`,
+`msi-list`, `triage-dmp` — and they are unreachable off Windows for no reason.
+
+**Fix.** Move the DLL handles behind a lazy accessor guarded by
+`if sys.platform == "win32"`, and raise a clear `RuntimeError("... requires
+Windows")` only when a Windows-only code path is actually entered. Keep
+`gentool --version` and the pure-Python subcommands working everywhere.
+
+### A2. `patch-pe` is not atomic and leaves a half-patched application
+
+`apply_patch_spec()` walks the spec file-by-file and writes each target as it
+goes. A mismatch on the *n*-th file aborts the run with files 1..*n*-1 already
+rewritten on disk. There is no rollback in the failure path; `restore_backup()`
+is a separate, manual command.
+
+Reproduced with a two-file spec where the second file's expected bytes are wrong:
+
+```console
+$ python -c "...apply_patch_spec(dir, spec)..."
+aborted: RuntimeError
+a.bin after abort -> ffffffffffffffff   (patched, no rollback)
+b.bin after abort -> 0000000000000000   (untouched)
+```
+
+The module docstring claims *"Generic PE32/PE32+ binary patch engine with
+.reloc clearing, ReadOnly safety, and rollback."* There is no rollback.
+
+**Impact.** A partially patched legacy binary can be worse than an unpatched
+one — it may still load and misbehave rather than fail cleanly, which is the
+hardest class of bug to diagnose.
+
+**Fix.** Two-phase commit: validate every region of every file first (bytes,
+size, SHA), then write. On any validation failure, write nothing. Keep the
+backup directory creation before the first write, and wrap the write phase so a
+mid-write `OSError` restores what was already written.
+
+### A3. The SHA-256 guard on patching is dead code
+
+```python
+if expected_patched and cur_sha == info.get("orig_sha256") and new_sha != expected_patched:
+    raise AssertionError(...)
+```
+
+When a spec omits `orig_sha256` — which every spec generated without
+`diff-pe --name` may — `cur_sha == None` is `False`, so the guard never fires.
+`orig_sha256` is also never checked *against the file before patching*, so the
+"is this the build I think it is?" question is never asked.
+
+Reproduced: a spec carrying only `patched_sha256` patched a file whose content
+had nothing to do with the expected build, with no error.
+
+**Impact.** The SHA-256 lock that the README advertises ("SHA-256-locked patch
+spec") is optional in a way that is invisible to the user.
+
+**Fix.** Require `orig_sha256` for every entry; hard-fail when absent, when it
+does not match the file on disk, or when the result does not match
+`patched_sha256`.
+
+---
+
+## S2 — Major
+
+### B1. `sanitize-ini` rewrites unrelated INI keys
+
+The coordinate regex accepts **any key ending in `x` or `y`**:
+
+```python
+^([A-Za-z0-9_.\-]*(?:Hor|Vert|Left|Top|PosX|PosY|X|Y))\s*=\s*(-?\d+)\s*$
+```
+
+Reproduced against a candidate list:
+
+| Key | Matches? | Consequence of a value ≥ threshold |
+|---|---|---|
+| `WindowX` | yes | correct target |
+| `Left`, `Top` | yes | correct target |
+| `Key` | **yes** | `Key=5000` → `Key=80` |
+| `Box` | **yes** | `Box=5000` → `Box=80` |
+| `SizeX` | **yes** | `SizeX=5000` → `SizeX=40` |
+| `MaxY` | **yes** | `MaxY=5000` → `MaxY=80` |
+| `Index` | **yes** | `Index=5000` → `Index=80` |
+| `Delay` | **yes** | `Delay=5000` → `Delay=80` |
+
+Any legacy app with `Delay=5000` (milliseconds) in its INI gets its timing
+silently rewritten to 80. The same regex is **duplicated** in `scanner.py` and
+`ini_sanitizer.py`, so the fix has to be made twice or it drifts.
+
+**Fix.** Match whole known key names, not suffixes — an explicit allow-list
+(`WindowLeft`, `WindowTop`, `MainX`, `PosX`, …) plus a configurable extra list,
+and share one compiled pattern from a single module.
+
+### B2. `sanitize-ini` strips every blank line by default
+
+`strip_blank_lines: bool = True` is the default and it runs before any other
+logic, so a file with nothing wrong with it still reports as changed:
+
+```console
+$ sanitize_ini_file(p, dry_run=True)["changes"]
+['Removed blank line', 'Clamped Left=64000 -> 40']
+```
+
+**Impact.** `changed: true` on almost every INI makes the dry-run report
+useless as a signal, and reflowing a third party's INI for no reason is a
+change the user did not ask for.
+
+**Fix.** Default to `False`; make it an explicit opt-in flag.
+
+### B3. `packager` hardcodes one `csc.exe` path
+
+```python
+CSC_X64 = pathlib.Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
+```
+
+No fallback. The build fails outright on ARM64 Windows, on machines with only
+the .NET SDK installed (no Framework), on systems with only the 32-bit
+Framework, and on any machine where the framework is under `%WINDIR%` elsewhere.
+
+**Fix.** Search in order: `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`,
+then the Roslyn `csc.exe` under Visual Studio / MSBuild, then `dotnet build` with
+a generated project. Report which compiler was chosen.
+
+### B4. `packager` swallows compiler output
+
+`compile_x64_stub()` uses `subprocess.call(cmd)`. On failure the user gets
+`RuntimeError: csc.exe failed with exit code 1` and **none of the compiler's
+diagnostics** — the one thing they need.
+
+**Fix.** `subprocess.run(capture_output=True, text=True)` and put the last ~20
+lines of stdout/stderr into the exception.
+
+### B5. No config validation before a build
+
+`build_installer` / `build_patcher` read `cfg["source_dir"]`, `cfg["layers"]`,
+`layer["source_dir"]` with no schema check. A missing key produces a raw
+`KeyError: 'source_dir'` traceback from inside a library, which reads like a
+crash rather than "your config is wrong".
+
+**Fix.** Validate against a schema (the repo already ships
+`profiles/schema.json`; add `schemas/setup_config.json` and
+`schemas/patch_config.json`), and raise a `ConfigError` naming the file, the
+key and the expected type.
+
+### B6. `scanner` parses every PE32 binary twice
+
+In `scan_directory()`, a PE32 file is passed to `inspect_pe_metadata()` once for
+the MFC check and again for the `pe_binaries` record. Each call re-reads the
+whole file and re-walks sections, imports and the resource tree.
+
+**Impact.** Roughly double the scan time on MFC-heavy legacy apps, which are
+exactly the target case.
+
+**Fix.** Parse once, reuse the result.
+
+### B7. Silent `except Exception: pass` hides corrupt binaries
+
+Ten broad handlers, nine of them silent. In `scanner.py` a PE that fails to
+parse simply vanishes from the report:
+
+```python
+try:
+    meta = inspect_pe_metadata(p)
+except Exception:
+    pass
+```
+
+**Impact.** The scan reports "0 risks" for a directory containing a binary it
+could not read. Absence of evidence is presented as evidence of absence — the
+worst failure mode for a diagnostic tool.
+
+**Fix.** Collect failures into `report["unparsed"]` with the file and the error
+string, surface the count in text output, and exit non-zero under `--strict`.
+
+---
+
+## S3 — Moderate
+
+### C1. `compute_pe_checksum` is a pure-Python byte loop
+
+Measured on this machine: **6.73 s for a 20 MB buffer → ~34 s for a 100 MB
+binary**, per file. `patch-pe` over a directory of large binaries will appear to
+hang.
+
+**Fix.** Sum with `array('H')` / `memoryview.cast('H')` and the carry-fold in a
+`while` over 32-bit words, or `numpy.add.reduce` on `uint16` with overflow
+handling. Expect 50–100×.
+
+### C2. `classify_executable` only reads 4,096 bytes
+
+`e_lfanew` is read from `0x3C` and then the PE signature is looked for at
+`hdr[e_lfanew:...]` inside the same 4,096-byte buffer. A legitimate binary whose
+DOS stub is larger than 4 KB is classified `DOS_MZ`, i.e. reported as a 16-bit
+program.
+
+**Fix.** Read 64 bytes, take `e_lfanew`, then `seek` and read the COFF header at
+that offset.
+
+### C3. Leaked file handles
+
+`scanner.py` and `is6_cab.py` both do `p.open("rb").read(4)` and drop the handle
+(`ResourceWarning: unclosed file`). On Windows an open handle blocks deletion
+and directory rename, which matters because these tools operate inside the
+directory being remediated.
+
+**Fix.** `with path.open("rb") as fh: head = fh.read(4)`.
+
+### C4. `packager` leaves stale volume files
+
+`_write_volumes()` writes `<stem>.gtpak.001…NNN` next to the EXE and never
+removes parts from a previous build. Rebuilding a 4-part installer as a 2-part
+one leaves `.gtpak.003` and `.gtpak.004` behind, and the stub can pick them up.
+
+**Fix.** Delete the existing `<stem>.gtpak.*` set before writing, and record the
+expected part count in the trailer.
+
+### C5. Writes to user binaries are not atomic
+
+`pe_patcher` and `is6_cab` write with `fp.write_bytes(...)` / `dest.write_bytes(...)`
+directly over the target. A crash, power loss, or full disk mid-write leaves a
+truncated binary.
+
+**Fix.** Write to `path.with_suffix(path.suffix + ".gtmp")`, `fsync`, then
+`os.replace()`.
+
+### C6. `is6_cab` trusts the header's counts
+
+`parse_is6_header()` reads `dir_count` / `file_count` from the file and loops on
+them without bounds-checking against the buffer length. A truncated or hostile
+`data1.hdr` raises `struct.error` from deep inside the loop instead of a clear
+`ValueError("data1.hdr is truncated at …")`.
+
+**Fix.** Bounds-check `ft_off + i * 0x57 + 0x57 <= len(hdr)` per entry and raise
+a named error.
+
+### C7. `signing` passes the certificate password on the command line
+
+`signtool sign /p <password>` puts the password in the process table, readable
+by any other user on the machine for the duration of the run. The code redacts
+it from logs (`redacted()`), which is good, but the exposure is the command line
+itself.
+
+**Fix.** Document the risk, and prefer `/sha1 <thumbprint>` from the certificate
+store or a `cert:` provider that does not take `/p`. Offer `password_env:` to
+read it from an environment variable and warn when `/p` is used.
+
+### C8. The Rust GUI has no DPI awareness
+
+No `SetProcessDpiAwarenessContext`, no `GetDpiForWindow`, and every font is
+created at a fixed height:
+
+```rust
+let font_regular = CreateFontW(-13, 0, 0, 0, 400, ...);
+```
+
+At 125% or 150% display scaling — the default on most modern laptops — the
+window is bitmap-stretched and text is blurry.
+
+**Fix.** Declare per-monitor-v2 DPI awareness in a manifest (the repo already
+synthesises manifests for other apps), scale every metric through a
+`scale(cx)` helper driven by `GetDpiForWindow`, and re-create fonts on
+`WM_DPICHANGED`.
+
+### C9. The Rust GUI leaks GDI objects
+
+`Win10Theme::for_theme()` creates six fonts and five brushes per call and
+nothing calls `DeleteObject` on them. Switching themes repeatedly leaks until the
+process hits the 10,000-handle GDI limit and stops drawing.
+
+**Fix.** Implement `Drop for Win10Theme` deleting every `HFONT`/`HBRUSH`, and
+cache one theme per id.
+
+### C10. 692 lint findings, no lint gate
+
+```console
+$ ruff check src/ tools/ tests/ --select E,F,W,B,UP,SIM --statistics
+430  E501  line-too-long
+192  UP006 non-pep585-annotation
+ 43  UP035 deprecated-import
+  8  UP045 non-pep604-annotation-optional
+  7  SIM105 suppressible-exception
+  3  F401  unused-import
+  3  F841  unused-variable
+  ...
+Found 692 errors. (209 fixable with --fix)
+```
+
+Three unused imports and three unused variables are dead code today. There is no
+`[tool.ruff]` config and no lint step in CI.
+
+**Fix.** Add `[tool.ruff]` with a sane line length (100), run `--fix` for the
+209 safe fixes, and add a lint job to CI.
+
+### C11. CI is Windows-only, so nothing else is ever tested
+
+`ci.yml` runs on `windows-latest` only, with no lint job, no coverage job, no
+dependency audit, and no Python version matrix (3.11 pinned, though
+`requires-python` is `>=3.10`).
+
+**Impact.** Finding A1 was invisible to CI by construction. A Linux job would
+have caught it on the first push.
+
+**Fix.** Add a `lint` job (ubuntu) and a `test-pure` job (ubuntu, 3.10–3.13)
+that runs only the platform-independent tests, keeping the Windows job for the
+shim/launcher/live-UI tests.
+
+---
+
+## S4 — Minor
+
+| # | Finding |
+|---|---|
+| D1 | `pyproject.toml` has no `[project.urls]` — the PyPI page carries no repository, issue tracker or changelog link. `SESSION_STATE.md` admits this. |
+| D2 | `README.md` shows a *static* `platform-Windows` shields badge where the CI status badge belongs, so a red build is invisible on the front page. |
+| D3 | `tools/check_repo.py` lists `PolyForm Noncommercial` in `FORBIDDEN_PATTERNS`, so the licence change to PolyForm NC makes the repo's own hygiene check fail until it is updated. |
+| D4 | `__version__` fallback in `__init__.py` catches bare `Exception`; a corrupted `VERSION` file silently yields a metadata version instead of failing loudly. |
+| D5 | `docs/` is five files totalling 292 lines for 29 subcommands — there is no per-command reference, no installation page, no user guide, no troubleshooting page. |
+| D6 | No screenshot of the GUI exists anywhere in the repository or its docs. |
+| D7 | `bin/*.exe` and `bin/*.dll` are gitignored (correct) but shipped inside the release zip, so the repo and the zip diverge — worth stating explicitly in the README. |
+| D8 | No `[project.optional-dependencies]` entry for `ruff`, so the lint toolchain is not reproducible from `pyproject.toml`. |
+| D9 | `SESSION_STATE.md` is an internal work log at the repository root; sibling repos keep such notes under `docs/`. |
+
+---
+
+## Claims I tested and dropped
+
+Honesty matters more than a longer list, so these were checked and are **not**
+bugs:
+
+- **"Latin-1 write will raise `UnicodeEncodeError` after `errors='replace'`."**
+  Tested: false. The file is read *as* latin-1, so every byte maps to a
+  representable character and the write round-trips byte-exactly. No bug.
+- **"`clear_relocations()` mis-computes the COFF header offset."** Traced the
+  offsets by hand: `coff_off = e_lfanew + 4`, `opt_off = coff_off + 20`, data
+  directory at `+112` for PE32+ / `+96` for PE32. Correct.
+- **"`_scan_dialog_resources()` uses the wrong tree depth."** Traced the resource
+  walk: type at depth 1, name at depth 2, language entry at depth 3, and the
+  `depth != 2` guard fires exactly where a data entry is expected. Correct.
+- **"`is6_cab` uses MD5 where SHA-256 is needed."** MD5 here verifies the
+  InstallShield installer's own recorded digest; it is an integrity check
+  against the vendor's header, not a security boundary. Acceptable, and
+  `extract_is6_cab` additionally compares SHA-256 for the skip-existing path.
+
+---
+
+## What is actually good
+
+Worth saying, because it shapes what not to touch:
+
+- **`signing.py`** is the best-written module in the tree: explicit error
+  messages, a redaction helper, a dry-run that returns the planned command, an
+  optional `verify` step, and a documented reason for signing the stub before
+  the overlay is appended. It is the quality bar for the rest.
+- **The shim/telemetry design** is genuinely careful — telemetry off by default,
+  a hand-assembled JSONL writer with no allocation in the hook path, and a
+  reader that is a separate module.
+- **Version single-sourcing** (`src/gentool/VERSION` as the only literal,
+  enforced by `check_repo.py`) is better than most projects manage.
+- **`check_repo.py`** as a concept — link checking, version parity, CLI-claim
+  verification, JSON example validation — is exactly the right idea. It only
+  needs to also run somewhere other than Windows.
+- **Zero third-party runtime dependencies** beyond `pefile`, with the PE, CAB
+  and DIALOG parsing done by hand. That is a deliberate and defensible choice.
+
+---
+
+## Verification log
+
+Commands run for this audit, and what they returned:
+
+| Check | Result |
+|---|---|
+| `python -m gentool_cli --help` (Linux) | `AttributeError: ctypes has no attribute 'WinDLL'`, rc=1 |
+| `python -m pytest tests/` (Linux) | collection error at `shortcut.py:12` |
+| `python -m compileall src/ tools/` | clean — no syntax errors anywhere |
+| `ruff check --select E,F,W,B,UP,SIM` | 692 findings, 209 auto-fixable |
+| `grep sys.platform\|os.name` in `src/` | zero matches |
+| `grep shell=True\|os.system\|eval(\|exec(` in `src/` | zero matches — no injection surface |
+| `grep TODO\|FIXME\|XXX\|HACK` in `src/ docs/` | zero matches |
+| INI regex false-positive probe | `Key`, `Box`, `SizeX`, `MaxY`, `Index`, `Delay` all match |
+| Two-file patch atomicity probe | first file patched, abort on second, no rollback |
+| SHA-guard probe (no `orig_sha256`) | patched with no verification |
+| PE checksum throughput | 6.73 s / 20 MB ≈ 34 s / 100 MB |
+| `tools/check_repo.py` | fails on Linux for the same import reason (A1) |
+| GitHub repository state | **empty** — zero commits, no branches, `isEmpty: true` |
+
+The last row is its own finding: version 1.4.0 was never pushed. See
+[PLAN.md](PLAN.md) Phase 0.

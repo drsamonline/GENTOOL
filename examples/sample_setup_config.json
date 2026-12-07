@@ -1,0 +1,12 @@
+{
+  "app_name": "LegacyApp",
+  "version": "1.0.0",
+  "publisher": "Example Publisher",
+  "default_dir": "C:\\LegacyApp",
+  "main_exe": "app.exe",
+  "uninstall_key": "GentoolLegacyApp",
+  "ini_file": "app.ini",
+  "writable_dirs": ["Data", "Log"],
+  "source_dir": "./staged_app",
+  "exclude_patterns": ["*.bak*", "*.orig", "*.tmp", "_gentool_backup_*"]
+}

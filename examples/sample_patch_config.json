@@ -1,0 +1,16 @@
+{
+  "app_name": "LegacyApp",
+  "default_dir": "C:\\LegacyApp",
+  "marker_exe": "app.exe",
+  "ini_file": "app.ini",
+  "layers": [
+    {
+      "source_dir": "./patch_files",
+      "policy": "update_always"
+    },
+    {
+      "source_dir": "./default_configs",
+      "policy": "create_if_missing"
+    }
+  ]
+}

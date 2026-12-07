@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "template-mfc42-offscreen",
+  "name": "Template: MFC 4.2 app with off-screen sentinel coordinates",
+  "description": "Copy this file into profiles/ and replace targets[0].sha256 with the real SHA-256 of your build. The all-zero hash below never matches anything, so this template cannot be applied by accident.",
+  "vendor": "Example Vendor",
+  "product": "LegacyApp",
+  "version": "9.0",
+  "targets": [
+    {
+      "file": "app.exe",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "machine": "x86"
+    }
+  ],
+  "remediation": {
+    "shim": {
+      "FixEnableWindow": true,
+      "FixOffscreenCoords": true,
+      "FixHiddenOwner": true,
+      "SpoofWin7": false
+    },
+    "ini": {
+      "pattern": "*.ini",
+      "clamp_x": 40,
+      "clamp_y": 80
+    }
+  },
+  "references": [
+    "https://learn.microsoft.com/windows/win32/winmsg/window-features"
+  ],
+  "license": "MIT"
+}

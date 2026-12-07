@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/gentool/gentool/profiles/schema.json",
+  "title": "gentool compatibility recipe",
+  "description": "Metadata-only remediation recipe for one known legacy application build. Never carries binaries, absolute paths or machine-specific state.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "name", "targets", "remediation"],
+  "properties": {
+    "schema": { "const": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$",
+      "description": "Stable lowercase slug, unique within the hub."
+    },
+    "name": { "type": "string", "minLength": 1 },
+    "description": { "type": "string", "maxLength": 4096 },
+    "vendor": { "type": "string", "maxLength": 256 },
+    "product": { "type": "string", "maxLength": 256 },
+    "version": { "type": "string", "maxLength": 64 },
+    "license": { "type": "string", "maxLength": 128 },
+    "references": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^https?://" }
+    },
+    "notes": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 4096 }
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sha256"],
+        "properties": {
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "file": {
+            "type": "string",
+            "pattern": "^[^\\\\/][^:]*$",
+            "description": "Relative path inside the application directory; no absolute paths or '..' segments."
+          },
+          "size": { "type": "integer", "minimum": 0 },
+          "machine": { "enum": ["x86", "x64"] }
+        }
+      }
+    },
+    "remediation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shim": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "FixEnableWindow": { "type": "boolean" },
+            "FixOffscreenCoords": { "type": "boolean" },
+            "FixHiddenOwner": { "type": "boolean" },
+            "FixPopupZOrder": { "type": "boolean" },
+            "FixModelessEsc": { "type": "boolean" },
+            "SpoofWin7": { "type": "boolean" },
+            "DpiAware": { "type": "boolean" },
+            "ScreenMetrics": { "type": "boolean" },
+            "RegistryHKCU": { "type": "boolean" }
+          }
+        },
+        "ini": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pattern": { "type": "string", "minLength": 1 },
+            "threshold": { "type": "integer" },
+            "clamp_x": { "type": "integer" },
+            "clamp_y": { "type": "integer" }
+          }
+        }
+      }
+    }
+  }
+}
