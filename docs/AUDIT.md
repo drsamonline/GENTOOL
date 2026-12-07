@@ -389,10 +389,12 @@ AssertionError: 'C:\Users\runneradmin\...\Launch Shortcut.lnk'
 **Impact.** CI is red on every push. It was never visible before, because the
 repository had never been pushed and CI had never run.
 
-**Fix applied in Batch 0.** Compare like with like —
-`pathlib.Path(info["shortcut"]).resolve() == lnk.resolve()` — which keeps the
-assertion's intent. The underlying wart, that a reported path can come back in
-8.3 form, is left as a UI-polish item.
+**Fix applied in Batch 0.** `exe` and `lnk` are now resolved once at the top of
+the test, so every comparison below uses the same form. Patching the comparison
+per-assertion was tried first and failed on the very next line
+(`assertIn(str(exe), info["arguments"])`) — the short/long mismatch was the root
+cause, not one assertion. The underlying wart, that a reported path can come back
+in 8.3 form, is left as a UI-polish item.
 
 ### C13. `test_25_shim_toggle_flags_env_and_ini` assumes the runner screen is not 1024×768
 
