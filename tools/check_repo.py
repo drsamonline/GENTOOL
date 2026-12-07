@@ -152,6 +152,34 @@ def check_documented_cli_claims() -> list[str]:
     return errs
 
 
+def check_landing_mirror() -> list[str]:
+    """The root index.html is what GitHub Pages serves; it must match docs/.
+
+    Pages publishes from the branch root, so the site index is the mirror, not
+    docs/index.html. A stale mirror is a stale public site, which is exactly the
+    kind of drift a human will not notice.
+    """
+    errs: list[str] = []
+    source = ROOT / "docs" / "index.html"
+    mirror = ROOT / "index.html"
+    if not source.is_file():
+        return ["Missing docs/index.html (the landing page source)"]
+    if not mirror.is_file():
+        return ["Missing index.html (the mirror GitHub Pages serves)"]
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    try:
+        import sync_landing
+    finally:
+        sys.path.pop(0)
+
+    if mirror.read_text(encoding="utf-8") != sync_landing.render():
+        errs.append(
+            "index.html is out of date with docs/index.html; run 'python tools/sync_landing.py'"
+        )
+    return errs
+
+
 def check_forbidden_strings() -> list[str]:
     errs = []
     self_path = pathlib.Path(__file__).resolve()
@@ -183,6 +211,7 @@ def main() -> int:
     all_errs.extend(check_markdown_links())
     all_errs.extend(check_examples_json())
     all_errs.extend(check_documented_cli_claims())
+    all_errs.extend(check_landing_mirror())
     all_errs.extend(check_forbidden_strings())
     if all_errs:
         for e in all_errs:

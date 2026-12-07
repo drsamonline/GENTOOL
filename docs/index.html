@@ -223,7 +223,7 @@ footer{border-top:1px solid var(--border);background:var(--bg2);padding:40px 0 5
     </div>
     <p class="hero-meta">
       <span>Zero runtime dependencies beyond <code>pefile</code></span>
-      <span>35 tests</span>
+      <span>113 tests</span>
       <span>One native binary</span>
     </p>
 
@@ -259,7 +259,7 @@ footer{border-top:1px solid var(--border);background:var(--bg2);padding:40px 0 5
     </div>
 
     <div class="stats">
-      <div class="stat"><b>29</b><span>CLI commands</span></div>
+      <div class="stat"><b>30</b><span>CLI commands</span></div>
       <div class="stat"><b>8</b><span>failure classes covered</span></div>
       <div class="stat"><b>1</b><span>runtime dependency</span></div>
       <div class="stat"><b>0</b><span>telemetry sent</span></div>
@@ -445,13 +445,15 @@ footer{border-top:1px solid var(--border);background:var(--bg2);padding:40px 0 5
       <div class="note">
         <h3>Honest about the state of 1.4.0</h3>
         <p>
-          This release works on Windows and carries 35 tests. It also has <strong>three blocking defects</strong> —
-          the most serious being that the CLI cannot start on a non-Windows platform, and that <code>patch-pe</code>
-          is not atomic across multiple files.
+          113 tests on Linux, macOS and Windows. The audit found <strong>36 defects</strong>; the
+          three blocking ones — a CLI that could not start off Windows, a non-atomic
+          <code>patch-pe</code>, and a dead SHA-256 guard — are fixed, with a regression
+          test for each.
         </p>
         <p>
-          Both are reproduced and scheduled in the open:
-          <a href="https://github.com/drsamonline/GENTOOL/blob/main/docs/AUDIT.md">the audit</a> and
+          Every finding, fix and remaining item is in the open:
+          <a href="https://github.com/drsamonline/GENTOOL/blob/main/docs/AUDIT.md">the audit</a>,
+          <a href="https://github.com/drsamonline/GENTOOL/blob/main/docs/ENHANCEMENTS.md">the backlog</a> and
           <a href="https://github.com/drsamonline/GENTOOL/blob/main/docs/PLAN.md">the plan</a>.
           Nothing on this page claims otherwise.
         </p>
