@@ -80,7 +80,7 @@ jobs:
           python tools/make_manifest.py --dist dist
 
       - name: Upload release artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gentool-release
           path: |
