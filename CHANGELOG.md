@@ -149,6 +149,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Added
+- **Help text for all 89 undocumented arguments (E68).** 89 of the 106 CLI
+  arguments had no `help=` string, so `--help` printed a bare usage line and the
+  generated reference showed `no help in source` for most rows. Every argument now
+  explains itself, and a test fails if a row with an empty meaning reappears.
+  The "no help in source" note in the reference is now emitted only when such a
+  row exists, so it will never be stale.
 - **Property-based tests for every parser (E62).** `tests/test_properties.py`
   feeds arbitrary bytes to the PE classifier, the checksum, the InstallShield
   header parser, the minidump parser, the INI editor, the manifest writer and the

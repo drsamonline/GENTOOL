@@ -1195,9 +1195,16 @@ class CliDocsTests(unittest.TestCase):
         self.assertEqual(windows, posix)
         self.assertNotIn("\\", windows)
 
-    def test_missing_help_is_marked_not_hidden(self):
+    def test_every_argument_has_help_text(self):
+        """E68: the reference is only useful if every row explains its argument."""
         text = (ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
-        self.assertIn("no help in source", text)
+        self.assertNotIn("no help in source", text, "an argument has no help= string")
+        # Every table row must have a non-empty meaning column.
+        import re
+
+        rows = re.findall(r"^\| (.+?) \| (.+?) \|$", text, re.MULTILINE)
+        empty = [row for row in rows if not row[1].strip()]
+        self.assertEqual(empty, [], f"{len(empty)} row(s) with an empty meaning")
 
 
 class ManifestSettingsTests(unittest.TestCase):

@@ -22,7 +22,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
 | Total audit findings | 36 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **E48 signing gate · E44 multi-arch · E46 installer completeness** |
+| Next batch | **E66 threat model · E48 signing gate** |
 
 ## The blocking defects, in one line each
 
@@ -38,7 +38,8 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | E62 — property-based parser tests | done, 11 properties |
 | E65 — Dependabot + `pip-audit` job | done |
 | E67 — lint gate | done (Phase 1) |
-| E63 — golden files · E64 — perf test · E66 — threat model · E68 — arg help | pending |
+| E63 — golden files · E64 — perf test · E66 — threat model | pending |
+| E68 — help text for all 89 undocumented arguments | done |
 | CI jobs | **5** (lint, test-pure ×4, gui-check, dependency-audit, windows) |
 
 ## Phase 5 — release hardening (in progress)

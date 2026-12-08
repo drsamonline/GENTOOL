@@ -60,8 +60,8 @@ def main() -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_scan = sub.add_parser("scan", help="Scan a legacy app directory for Win10/11 risks")
-    p_scan.add_argument("target", type=pathlib.Path)
-    p_scan.add_argument("--threshold", type=int, default=3200)
+    p_scan.add_argument("target", type=pathlib.Path, help="Legacy application directory to scan")
+    p_scan.add_argument("--threshold", type=int, default=3200, help="Absolute coordinate at or beyond which a window is treated as off-screen")
     p_scan.add_argument(
         "--format",
         choices=("text", "json", "sarif", "md", "html"),
@@ -83,18 +83,18 @@ def main() -> int:
     p_diffscan = sub.add_parser(
         "scan-diff", help="Compare two scan JSON reports: fixed, remaining, added"
     )
-    p_diffscan.add_argument("before", type=pathlib.Path)
-    p_diffscan.add_argument("after", type=pathlib.Path)
+    p_diffscan.add_argument("before", type=pathlib.Path, help="Earlier scan JSON, from 'scan --format json'")
+    p_diffscan.add_argument("after", type=pathlib.Path, help="Later scan JSON to compare against")
 
     p_pe = sub.add_parser("inspect-pe", help="Inspect PE32/PE64 flags, ASLR, and imports")
-    p_pe.add_argument("file", type=pathlib.Path)
-    p_pe.add_argument("--json", action="store_true")
+    p_pe.add_argument("file", type=pathlib.Path, help="PE binary to inspect")
+    p_pe.add_argument("--json", action="store_true", help="Emit JSON instead of text")
 
     p_ini = sub.add_parser("sanitize-ini", help="Clamp offscreen coords & repair INI files")
-    p_ini.add_argument("ini_file", type=pathlib.Path)
-    p_ini.add_argument("--threshold", type=int, default=3200)
-    p_ini.add_argument("--clamp-x", type=int, default=40)
-    p_ini.add_argument("--clamp-y", type=int, default=80)
+    p_ini.add_argument("ini_file", type=pathlib.Path, help="INI file to repair")
+    p_ini.add_argument("--threshold", type=int, default=3200, help="Absolute coordinate at or beyond which a value is clamped")
+    p_ini.add_argument("--clamp-x", type=int, default=40, help="Value written for an off-screen horizontal coordinate")
+    p_ini.add_argument("--clamp-y", type=int, default=80, help="Value written for an off-screen vertical coordinate")
     p_ini.add_argument("--replace", action="append", default=[], help="OLD=NEW path rewrite")
     p_ini.add_argument(
         "--section",
@@ -110,16 +110,16 @@ def main() -> int:
         metavar="NAME=x|y",
         help="Extra coordinate key to treat as horizontal (x) or vertical (y); repeatable",
     )
-    p_ini.add_argument("--no-backup", action="store_true")
-    p_ini.add_argument("--dry-run", action="store_true")
+    p_ini.add_argument("--no-backup", action="store_true", help="Do not write a .bak_<timestamp> copy before modifying")
+    p_ini.add_argument("--dry-run", action="store_true", help="Report what would change without writing")
 
     p_is6l = sub.add_parser("is6-list", help="List entries inside InstallShield 6 data1.hdr")
-    p_is6l.add_argument("disk1_dir", type=pathlib.Path)
+    p_is6l.add_argument("disk1_dir", type=pathlib.Path, help="InstallShield Disk1 folder containing data1.hdr")
 
     p_is6x = sub.add_parser("is6-extract", help="Extract & MD5-verify InstallShield 6 CABs")
-    p_is6x.add_argument("disk1_dir", type=pathlib.Path)
-    p_is6x.add_argument("--out", type=pathlib.Path, required=True)
-    p_is6x.add_argument("--backup", action="store_true")
+    p_is6x.add_argument("disk1_dir", type=pathlib.Path, help="InstallShield Disk1 folder containing data1.hdr")
+    p_is6x.add_argument("--out", type=pathlib.Path, required=True, help="Directory to extract into")
+    p_is6x.add_argument("--backup", action="store_true", help="Back up files that would be overwritten")
     p_is6x.add_argument("--dry-run", action="store_true", help="Verify entries and show the plan")
     p_is6x.add_argument(
         "--apply",
@@ -128,22 +128,22 @@ def main() -> int:
     )
 
     p_patch = sub.add_parser("patch-pe", help="Apply or restore a JSON PE patch spec")
-    p_patch.add_argument("target_dir", type=pathlib.Path)
-    p_patch.add_argument("--spec", type=pathlib.Path)
+    p_patch.add_argument("target_dir", type=pathlib.Path, help="Directory containing the files named in the spec")
+    p_patch.add_argument("--spec", type=pathlib.Path, help="Patch spec JSON; generate one with 'diff-pe'")
     p_patch.add_argument("--dry-run", action="store_true", help="Show the plan and exit 0")
     p_patch.add_argument(
         "--apply",
         action="store_true",
         help="Actually write the patched bytes (without this, the plan is printed and the exit code is 1)",
     )
-    p_patch.add_argument("--no-backup", action="store_true")
-    p_patch.add_argument("--restore", action="store_true")
+    p_patch.add_argument("--no-backup", action="store_true", help="Do not write a _gentool_backup_<timestamp> copy")
+    p_patch.add_argument("--restore", action="store_true", help="Restore files from the most recent backup and exit")
 
     p_shimini = sub.add_parser(
         "shim-ini", help="Validate a wincompat.ini against the keys the shim understands"
     )
-    p_shimini.add_argument("ini_file", type=pathlib.Path)
-    p_shimini.add_argument("--json", action="store_true")
+    p_shimini.add_argument("ini_file", type=pathlib.Path, help="wincompat.ini to validate")
+    p_shimini.add_argument("--json", action="store_true", help="Emit JSON instead of text")
     p_shimini.add_argument(
         "--render",
         action="store_true",
@@ -151,34 +151,34 @@ def main() -> int:
     )
 
     p_shim = sub.add_parser("build-shim", help="Build native 32-bit wincompat32.dll IAT shim")
-    p_shim.add_argument("--out", type=pathlib.Path, default=pathlib.Path("bin/wincompat32.dll"))
+    p_shim.add_argument("--out", type=pathlib.Path, default=pathlib.Path("bin/wincompat32.dll"), help="Path of the wincompat32.dll to write")
 
     p_ui = sub.add_parser("verify-ui", help="Launch app and inspect Win32 windows/anomalies")
-    p_ui.add_argument("exe", type=pathlib.Path)
-    p_ui.add_argument("--wait", type=float, default=3.5)
+    p_ui.add_argument("exe", type=pathlib.Path, help="Executable to launch and inspect")
+    p_ui.add_argument("--wait", type=float, default=3.5, help="Deadline in seconds for the window tree to settle")
     p_ui.add_argument("--launcher", type=pathlib.Path, help="Optional WinCompatLaunch32.exe path")
-    p_ui.add_argument("--json", action="store_true")
+    p_ui.add_argument("--json", action="store_true", help="Emit JSON instead of text")
 
     p_inst = sub.add_parser("build-installer", help="Build standalone x64 Setup.exe from config")
-    p_inst.add_argument("--config", type=pathlib.Path, required=True)
-    p_inst.add_argument("--out", type=pathlib.Path, required=True)
+    p_inst.add_argument("--config", type=pathlib.Path, required=True, help="Setup config JSON, as in examples/sample_setup_config.json")
+    p_inst.add_argument("--out", type=pathlib.Path, required=True, help="Path of the Setup .exe to write")
 
     p_pk = sub.add_parser("build-patcher", help="Build standalone x64 Patch.exe from config")
-    p_pk.add_argument("--config", type=pathlib.Path, required=True)
-    p_pk.add_argument("--out", type=pathlib.Path, required=True)
+    p_pk.add_argument("--config", type=pathlib.Path, required=True, help="Patch config JSON, as in examples/sample_patch_config.json")
+    p_pk.add_argument("--out", type=pathlib.Path, required=True, help="Path of the Patch .exe to write")
 
     p_prof = sub.add_parser("apply-profile", help="Run a declarative JSON compatibility profile")
-    p_prof.add_argument("profile", type=pathlib.Path)
-    p_prof.add_argument("target_dir", type=pathlib.Path)
-    p_prof.add_argument("--dry-run", action="store_true")
-    p_prof.add_argument("--json", action="store_true")
+    p_prof.add_argument("profile", type=pathlib.Path, help="Profile JSON describing the steps to run")
+    p_prof.add_argument("target_dir", type=pathlib.Path, help="Application directory the profile operates on")
+    p_prof.add_argument("--dry-run", action="store_true", help="Run every step in plan mode without writing")
+    p_prof.add_argument("--json", action="store_true", help="Emit JSON instead of text")
 
     p_trace = sub.add_parser("trace-ui", help="Poll the window tree over time; flag hung/flashing/Z-order anomalies")
-    p_trace.add_argument("exe", type=pathlib.Path)
-    p_trace.add_argument("--duration", type=float, default=5.0)
-    p_trace.add_argument("--interval", type=float, default=0.25)
-    p_trace.add_argument("--launcher", type=pathlib.Path)
-    p_trace.add_argument("--json", action="store_true")
+    p_trace.add_argument("exe", type=pathlib.Path, help="Executable to launch and watch")
+    p_trace.add_argument("--duration", type=float, default=5.0, help="How long to watch, in seconds")
+    p_trace.add_argument("--interval", type=float, default=0.25, help="Seconds between window-tree snapshots")
+    p_trace.add_argument("--launcher", type=pathlib.Path, help="Launcher executable to start the app through")
+    p_trace.add_argument("--json", action="store_true", help="Emit JSON instead of text")
 
     p_dep = sub.add_parser("audit-deps", help="Report missing legacy runtimes (VB6/MFC/OCX) for an app")
     p_dep.add_argument("target", type=pathlib.Path, help="EXE or app directory")
@@ -189,17 +189,17 @@ def main() -> int:
     )
     p_dep.add_argument("--extra-path", type=pathlib.Path, action="append", default=[],
                        help="Additional DLL search directory (repeatable)")
-    p_dep.add_argument("--json", action="store_true")
+    p_dep.add_argument("--json", action="store_true", help="Emit JSON instead of text")
 
     p_man = sub.add_parser("synthesize-manifest", help="Write an external <app>.exe.manifest without touching the EXE")
-    p_man.add_argument("exe", type=pathlib.Path)
-    p_man.add_argument("--out", type=pathlib.Path)
-    p_man.add_argument("--level", choices=EXECUTION_LEVELS, default="asInvoker")
-    p_man.add_argument("--dpi", choices=("none", "true", "per-monitor"), default="per-monitor")
+    p_man.add_argument("exe", type=pathlib.Path, help="Executable the manifest describes")
+    p_man.add_argument("--out", type=pathlib.Path, help="Manifest path; defaults to <exe>.manifest")
+    p_man.add_argument("--level", choices=EXECUTION_LEVELS, default="asInvoker", help="Requested execution level")
+    p_man.add_argument("--dpi", choices=("none", "true", "per-monitor"), default="per-monitor", help="DPI awareness mode to declare")
     p_man.add_argument("--os", dest="os_list", default="7,8,8.1,10",
                        help="Comma-separated supportedOS entries from 7,8,8.1,10")
-    p_man.add_argument("--ui-access", action="store_true")
-    p_man.add_argument("--no-long-paths", action="store_true")
+    p_man.add_argument("--ui-access", action="store_true", help="Request uiAccess; needs a signed binary in a trusted location")
+    p_man.add_argument("--no-long-paths", action="store_true", help="Do not declare longPathAware")
     p_man.add_argument(
         "--active-code-page",
         action="store_true",
@@ -212,96 +212,96 @@ def main() -> int:
     )
     p_man.add_argument("--spoof-win7", action="store_true",
                        help="Advertise only Windows 7 (6.1.7601) so GetVersionEx sees 6.1")
-    p_man.add_argument("--force", action="store_true")
-    p_man.add_argument("--dry-run", action="store_true")
+    p_man.add_argument("--force", action="store_true", help="Overwrite an existing manifest")
+    p_man.add_argument("--dry-run", action="store_true", help="Print the manifest without writing it")
 
     p_caves = sub.add_parser("find-caves", help="List executable zero/INT3 padding usable as code caves")
-    p_caves.add_argument("file", type=pathlib.Path)
-    p_caves.add_argument("--min-size", type=int, default=16)
-    p_caves.add_argument("--json", action="store_true")
+    p_caves.add_argument("file", type=pathlib.Path, help="PE binary to search")
+    p_caves.add_argument("--min-size", type=int, default=16, help="Smallest usable cave, in bytes")
+    p_caves.add_argument("--json", action="store_true", help="Emit JSON instead of text")
 
     p_inject = sub.add_parser("inject-cave", help="Write a PIC stub or hex bytes into an existing code cave")
-    p_inject.add_argument("file", type=pathlib.Path)
+    p_inject.add_argument("file", type=pathlib.Path, help="PE binary to inject into")
     p_inject.add_argument("--hex", help="Machine-code bytes as hex (overrides --pic-stub)")
     p_inject.add_argument("--pic-stub", choices=("eax", "ecx", "edx", "ebx", "ebp", "esi", "edi"),
                           default="eax", help="Emit call $+5; pop <reg>")
-    p_inject.add_argument("--out", type=pathlib.Path)
-    p_inject.add_argument("--min-size", type=int, default=16)
+    p_inject.add_argument("--out", type=pathlib.Path, help="Path of the modified binary to write")
+    p_inject.add_argument("--min-size", type=int, default=16, help="Smallest acceptable cave, in bytes")
 
     p_dlg = sub.add_parser("patch-dialog", help="Convert RT_DIALOG WS_POPUP templates to WS_CHILD")
-    p_dlg.add_argument("file", type=pathlib.Path)
+    p_dlg.add_argument("file", type=pathlib.Path, help="PE binary whose dialog templates to patch")
     p_dlg.add_argument("--resource", help="Dialog resource name or numeric ID")
-    p_dlg.add_argument("--out", type=pathlib.Path)
+    p_dlg.add_argument("--out", type=pathlib.Path, help="Path of the modified binary to write")
     p_dlg.add_argument("--list", action="store_true", help="Only list dialog templates")
 
     p_diff = sub.add_parser("diff-pe", help="Generate a SHA-256-locked patch spec from two binaries")
-    p_diff.add_argument("old", type=pathlib.Path)
-    p_diff.add_argument("new", type=pathlib.Path)
-    p_diff.add_argument("--out", type=pathlib.Path, required=True)
+    p_diff.add_argument("old", type=pathlib.Path, help="Binary before the change")
+    p_diff.add_argument("new", type=pathlib.Path, help="Binary after the change")
+    p_diff.add_argument("--out", type=pathlib.Path, required=True, help="Path of the patch spec JSON to write")
     p_diff.add_argument("--name", help="Relative target name recorded in the spec")
 
     p_detect = sub.add_parser("detect-archive", help="Identify IS5/IS6, ZIP-SFX, MSI or Wise containers")
-    p_detect.add_argument("file", type=pathlib.Path)
+    p_detect.add_argument("file", type=pathlib.Path, help="File to identify")
 
     p_sfx = sub.add_parser("extract-sfx", help="Extract a ZIP or PKZIP self-extracting payload")
-    p_sfx.add_argument("file", type=pathlib.Path)
-    p_sfx.add_argument("--out", type=pathlib.Path, required=True)
-    p_sfx.add_argument("--list", action="store_true")
+    p_sfx.add_argument("file", type=pathlib.Path, help="Self-extracting archive to unpack")
+    p_sfx.add_argument("--out", type=pathlib.Path, required=True, help="Directory to extract into")
+    p_sfx.add_argument("--list", action="store_true", help="List the contents without extracting")
 
     p_msi = sub.add_parser("msi-list", help="List MSI tables and Property rows")
-    p_msi.add_argument("file", type=pathlib.Path)
+    p_msi.add_argument("file", type=pathlib.Path, help="MSI package to list")
 
     p_is5 = sub.add_parser("is5-list", help="List InstallShield 5/6 ISc( files (IS5 is experimental)")
-    p_is5.add_argument("disk1_dir", type=pathlib.Path)
+    p_is5.add_argument("disk1_dir", type=pathlib.Path, help="InstallShield 5 Disk1 folder")
 
     p_hub = sub.add_parser("list-recipes", help="Validate and list a community compatibility recipe hub")
-    p_hub.add_argument("hub_dir", type=pathlib.Path)
-    p_hub.add_argument("--json", action="store_true")
+    p_hub.add_argument("hub_dir", type=pathlib.Path, help="Recipe hub directory to scan")
+    p_hub.add_argument("--json", action="store_true", help="Emit JSON instead of text")
 
     p_match = sub.add_parser("match-recipe", help="Find recipes whose PE SHA-256 matches an executable")
-    p_match.add_argument("exe", type=pathlib.Path)
-    p_match.add_argument("--hub", type=pathlib.Path, default=pathlib.Path("profiles"))
-    p_match.add_argument("--json", action="store_true")
+    p_match.add_argument("exe", type=pathlib.Path, help="Executable to match against the hub")
+    p_match.add_argument("--hub", type=pathlib.Path, default=pathlib.Path("profiles"), help="Recipe hub directory")
+    p_match.add_argument("--json", action="store_true", help="Emit JSON instead of text")
 
     p_apply = sub.add_parser("apply-recipe", help="Apply a recipe's shim toggles and INI clamp to an app")
-    p_apply.add_argument("recipe", type=pathlib.Path)
-    p_apply.add_argument("target_dir", type=pathlib.Path)
+    p_apply.add_argument("recipe", type=pathlib.Path, help="Recipe JSON to apply")
+    p_apply.add_argument("target_dir", type=pathlib.Path, help="Application directory the recipe operates on")
     p_apply.add_argument("--exe", type=pathlib.Path, help="Executable override (defaults to the recipe's target file)")
     p_apply.add_argument("--force", action="store_true", help="Apply even if the SHA-256 does not match")
-    p_apply.add_argument("--dry-run", action="store_true")
+    p_apply.add_argument("--dry-run", action="store_true", help="Report what would change without writing")
 
     p_sxs = sub.add_parser("sxs-manifest", help="Write a registration-free COM manifest for .ocx/.dll servers")
-    p_sxs.add_argument("app_exe", type=pathlib.Path)
-    p_sxs.add_argument("servers", type=pathlib.Path, nargs="+")
-    p_sxs.add_argument("--out", type=pathlib.Path)
-    p_sxs.add_argument("--description", default=None)
+    p_sxs.add_argument("app_exe", type=pathlib.Path, help="Application executable that will use the COM servers")
+    p_sxs.add_argument("servers", type=pathlib.Path, nargs="+", help="One or more COM server files to make registration-free")
+    p_sxs.add_argument("--out", type=pathlib.Path, help="Manifest path; defaults to <app>.manifest")
+    p_sxs.add_argument("--description", default=None, help="Assembly description written into the manifest")
     p_sxs.add_argument("--clsid", action="append", default=[], metavar="FILE=GUID",
                       help="Explicit CLSID for a server file (repeatable)")
     p_sxs.add_argument("--discover", action="store_true",
                        help="Also treat GUIDs found in the server as classes (heuristic)")
-    p_sxs.add_argument("--force", action="store_true")
-    p_sxs.add_argument("--dry-run", action="store_true")
+    p_sxs.add_argument("--force", action="store_true", help="Overwrite an existing manifest")
+    p_sxs.add_argument("--dry-run", action="store_true", help="Print the manifest without writing it")
 
     p_dmp = sub.add_parser("triage-dmp", help="Triage a Windows minidump: faulting module, exception, fixes")
-    p_dmp.add_argument("dump", type=pathlib.Path)
-    p_dmp.add_argument("--json", action="store_true")
+    p_dmp.add_argument("dump", type=pathlib.Path, help="Minidump (.dmp) file to triage")
+    p_dmp.add_argument("--json", action="store_true", help="Emit JSON instead of text")
     p_dmp.add_argument("--max-modules", type=int, default=20,
                        help="Modules to print in text output (0 = all)")
 
     p_log = sub.add_parser("shim-log", help="Summarize a wincompat32.dll JSONL telemetry log")
-    p_log.add_argument("log", type=pathlib.Path)
-    p_log.add_argument("--json", action="store_true")
+    p_log.add_argument("log", type=pathlib.Path, help="JSONL telemetry log written by the shim")
+    p_log.add_argument("--json", action="store_true", help="Emit JSON instead of text")
     p_log.add_argument("--samples", type=int, default=10,
                        help="Clamped-coordinate samples to print (default 10)")
 
     p_lnk = sub.add_parser("create-shim-shortcut", help="Create a .lnk that launches an app via the shim")
-    p_lnk.add_argument("exe", type=pathlib.Path)
-    p_lnk.add_argument("--out", type=pathlib.Path)
-    p_lnk.add_argument("--launcher", type=pathlib.Path)
-    p_lnk.add_argument("--dll", type=pathlib.Path)
-    p_lnk.add_argument("--icon", type=pathlib.Path)
+    p_lnk.add_argument("exe", type=pathlib.Path, help="Executable the shortcut should launch")
+    p_lnk.add_argument("--out", type=pathlib.Path, help="Path of the .lnk to write")
+    p_lnk.add_argument("--launcher", type=pathlib.Path, help="Launcher executable to launch the app through")
+    p_lnk.add_argument("--dll", type=pathlib.Path, help="Shim DLL to pass to the launcher")
+    p_lnk.add_argument("--icon", type=pathlib.Path, help="Icon file for the shortcut")
     p_lnk.add_argument("--args", default="", help="Extra arguments passed to the target application")
-    p_lnk.add_argument("--description", default="")
+    p_lnk.add_argument("--description", default="", help="Shortcut description text")
 
     args = parser.parse_args()
     repo_root = pathlib.Path(__file__).resolve().parent.parent
