@@ -517,6 +517,20 @@ Triage a Windows minidump: faulting module, exception, fixes
 | `--json` | Emit JSON instead of text |
 | `--max-modules` INT · default `20` | Modules to print in text output (0 = all) |
 
+### `undo`
+
+Reverse recent file changes recorded in the journal
+
+**Options**
+
+| Option | Meaning |
+|---|---|
+| `--journal` PATH | Journal file; defaults to the per-user location |
+| `--last` INT · default `1` | How many recent changes to reverse |
+| `--all` | Reverse every change in the journal |
+| `--dry-run` | Report what would be restored without writing |
+| `--json` | Emit JSON instead of text |
+
 ### `verify-ui`
 
 Launch app and inspect Win32 windows/anomalies

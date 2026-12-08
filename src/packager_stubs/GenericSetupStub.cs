@@ -163,6 +163,7 @@ namespace GentoolSetup
         public string UninstallKey = "GentoolLegacyApp";
         public string IniFile = "";
         public string[] WritableDirs = new string[0];
+        public bool PerMachine = false;
     }
 
     public class InstallerForm : Form
@@ -336,6 +337,29 @@ namespace GentoolSetup
             return m.Success ? UnescapeJson(m.Groups[1].Value) : fallback;
         }
 
+        private static bool ExtractJsonBool(string json, string key, bool fallback)
+        {
+            Match m = Regex.Match(json, "\"" + Regex.Escape(key) + "\"\\s*:\\s*(true|false|1|0)", RegexOptions.IgnoreCase);
+            if (!m.Success) return fallback;
+            string v = m.Groups[1].Value.ToLowerInvariant();
+            return v == "true" || v == "1";
+        }
+
+        private static int DirectorySizeKb(string dir)
+        {
+            try
+            {
+                long total = 0;
+                foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+                {
+                    try { total += new FileInfo(f).Length; } catch { }
+                }
+                long kb = total / 1024;
+                return kb > int.MaxValue ? int.MaxValue : (int)kb;
+            }
+            catch { return 0; }
+        }
+
         private static string[] ExtractJsonStringArray(string json, string key)
         {
             Match m = Regex.Match(json, "\"" + Regex.Escape(key) + "\"\\s*:\\s*\\[(.*?)\\]", RegexOptions.Singleline);
@@ -367,6 +391,7 @@ namespace GentoolSetup
                         cfg.UninstallKey = ExtractJsonString(j, "uninstall_key", cfg.UninstallKey);
                         cfg.IniFile = ExtractJsonString(j, "ini_file", cfg.IniFile);
                         cfg.WritableDirs = ExtractJsonStringArray(j, "writable_dirs");
+                        cfg.PerMachine = ExtractJsonBool(j, "per_machine", cfg.PerMachine);
                     }
                 }
             }
@@ -502,14 +527,28 @@ namespace GentoolSetup
                 CreateShortcut(Path.Combine(smDir, "Uninstall " + cfg.AppName + ".lnk"), uninstPath, targetDir, uninstPath);
             }
 
-            using (RegistryKey rk = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + cfg.UninstallKey))
+            // Per-machine goes to HKLM and needs elevation; per-user stays in HKCU
+            // and installs without a UAC prompt. Registering in the hive the user
+            // actually installed into is what makes Apps & Features show one entry
+            // rather than a stale one under a different account.
+            RegistryKey hive = cfg.PerMachine ? Registry.LocalMachine : Registry.CurrentUser;
+            using (RegistryKey rk = hive.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + cfg.UninstallKey))
             {
                 if (rk != null)
                 {
                     rk.SetValue("DisplayName", cfg.AppName + " " + cfg.Version);
+                    // DisplayVersion is the column Apps & Features actually reads;
+                    // without it the Version column stays blank even though the
+                    // version is in DisplayName.
+                    rk.SetValue("DisplayVersion", cfg.Version);
                     rk.SetValue("Publisher", cfg.Publisher);
                     rk.SetValue("InstallLocation", targetDir);
+                    rk.SetValue("DisplayIcon", exePath);
                     rk.SetValue("UninstallString", "\"" + uninstPath + "\" /uninstall \"" + targetDir + "\"");
+                    // QuietUninstallString is what winget and most deployment tools
+                    // look for; without it they fall back to prompting.
+                    rk.SetValue("QuietUninstallString", "\"" + uninstPath + "\" /uninstall \"" + targetDir + "\" /silent");
+                    rk.SetValue("EstimatedSize", DirectorySizeKb(targetDir), RegistryValueKind.DWord);
                     rk.SetValue("NoModify", 1, RegistryValueKind.DWord);
                     rk.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                 }
@@ -558,7 +597,16 @@ namespace GentoolSetup
             }
             if (cfg != null && !string.IsNullOrEmpty(cfg.UninstallKey))
             {
-                try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + cfg.UninstallKey, false); } catch { }
+                try
+                {
+                    Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + cfg.UninstallKey, false);
+                }
+                catch { }
+                try
+                {
+                    Registry.LocalMachine.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + cfg.UninstallKey, false);
+                }
+                catch { }
             }
             string bat = Path.Combine(Path.GetTempPath(), "gentool_uninst_" + Guid.NewGuid().ToString("N") + ".cmd");
             File.WriteAllText(bat, "@echo off\r\nping 127.0.0.1 -n 3 > nul\r\nattrib -r -s -h \"" + fullDir + "\\*\" /s /d >nul 2>&1\r\nrmdir /s /q \"" + fullDir + "\"\r\ndel /f /q \"%~f0\"\r\n");

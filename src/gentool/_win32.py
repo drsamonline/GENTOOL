@@ -45,6 +45,7 @@ PORTABLE_COMMANDS = (
     "sxs-manifest",
     "synthesize-manifest",
     "triage-dmp",
+    "undo",
 )
 
 #: Commands that call the Windows API or a Windows-only toolchain. Off Windows

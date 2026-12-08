@@ -83,6 +83,13 @@ def load_setup_config(path: pathlib.Path) -> Dict[str, Any]:
         raise ConfigError(f"setup config {path}: 'arch' must be 'x64' or 'x86', got {arch!r}")
     data["arch"] = arch
 
+    per_machine = data.get("per_machine", False)
+    if not isinstance(per_machine, bool):
+        raise ConfigError(
+            f"setup config {path}: 'per_machine' must be true or false, got {per_machine!r}"
+        )
+    data["per_machine"] = per_machine
+
     split = data.get("split_size")
     if split is not None:
         try:

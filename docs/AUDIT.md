@@ -1,7 +1,7 @@
 # gentool 1.4.0 — Audit
 
 **Audited:** 2026-12-07 · **Scope:** the full `gentool-1.4.0` tree as shipped
-(9,233 lines of Python, 1,990 lines of Rust, 1,289 lines of C#, 31 CLI
+(9,233 lines of Python, 1,990 lines of Rust, 1,289 lines of C#, 32 CLI
 subcommands, 35 tests).
 
 Every finding below was reproduced, not inferred. Where a hypothesis did not

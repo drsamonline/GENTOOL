@@ -11,7 +11,7 @@
 ### Diagnose, shim, patch and repackage legacy Win32 software — without a debugger, a VM, or a support ticket.
 
 ![Version](https://img.shields.io/badge/version-1.4.0-4C8DFF?style=flat-square)
-![Commands](https://img.shields.io/badge/commands-31-3FB950?style=flat-square)
+![Commands](https://img.shields.io/badge/commands-32-3FB950?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.10%2B-F7C948?style=flat-square)
 ![Licence](https://img.shields.io/badge/licence-PolyForm%20Noncommercial%201.0.0-BB8AF7?style=flat-square)
@@ -36,7 +36,7 @@ on a build server.
 
 | | |
 |---|---|
-| Runs anywhere (26) | `scan`, `scan-diff`, `inspect-pe`, `patch-pe`, `sanitize-ini`, `is6-list`, `is6-extract`, `diff-pe`, `triage-dmp`, `build-shim`, `shim-ini`, … |
+| Runs anywhere (27) | `scan`, `scan-diff`, `inspect-pe`, `patch-pe`, `sanitize-ini`, `is6-list`, `is6-extract`, `diff-pe`, `triage-dmp`, `build-shim`, `shim-ini`, … |
 | Requires Windows (5) | `verify-ui`, `trace-ui`, `create-shim-shortcut`, `build-installer`, `build-patcher` |
 | Desktop GUI | Windows only, native Win32 |
 
@@ -101,7 +101,7 @@ and every action showing the CLI command it runs. The full specification is in
 
 ![gentool GUI](docs/assets/ui-mockup.svg)
 
-## The 31 commands
+## The 32 commands
 
 | Group | Commands |
 |---|---|

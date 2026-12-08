@@ -36,6 +36,7 @@ from gentool import (  # noqa: E402
     ini_keys,
     ini_sanitizer,
     is6_cab,
+    journal,
     manifest,
     pe_patcher,
     report,
@@ -1140,7 +1141,7 @@ class PlatformMatrixTests(unittest.TestCase):
         self.assertEqual(set(PORTABLE_COMMANDS) & set(WINDOWS_ONLY_COMMANDS), set())
 
     def test_counts_match_the_documentation(self):
-        self.assertEqual(len(PORTABLE_COMMANDS), 26)
+        self.assertEqual(len(PORTABLE_COMMANDS), 27)
         self.assertEqual(len(WINDOWS_ONLY_COMMANDS), 5)
         self.assertEqual(len(PORTABLE_COMMANDS) + len(WINDOWS_ONLY_COMMANDS), len(self._all_commands()))
 
@@ -1184,7 +1185,7 @@ class CliDocsTests(unittest.TestCase):
         text = (ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
         documented = re.findall(r"^### `([a-z0-9-]+)`$", text, re.MULTILINE)
         self.assertEqual(len(documented), len(set(documented)), "duplicate command heading")
-        self.assertEqual(len(documented), 31)
+        self.assertEqual(len(documented), 32)
 
     def test_defaults_render_identically_on_every_platform(self):
         """A Windows Path default must not produce backslashes in the docs."""
@@ -1827,6 +1828,108 @@ class SignatureVerificationTests(unittest.TestCase):
     def test_missing_target_is_an_error(self):
         with self.assertRaises(FileNotFoundError):
             signing.verify_signature(pathlib.Path("does-not-exist.exe"))
+
+
+class JournalUndoTests(unittest.TestCase):
+    """E38: every change is recorded, and undo refuses to clobber later edits."""
+
+    def _patch(self, root, name="a.bin", content=bytes(64)):
+        import hashlib as _hashlib
+        import json as _json
+
+        target = pathlib.Path(root) / name
+        target.write_bytes(content)
+        patched = b"\xff" * 8 + content[8:]
+        spec = pathlib.Path(root) / "spec.json"
+        spec.write_text(_json.dumps({
+            name: {
+                "orig_sha256": _hashlib.sha256(content).hexdigest(),
+                "patched_sha256": _hashlib.sha256(patched).hexdigest(),
+                "regions": [[0, "00" * 8, "ff" * 8]],
+            }
+        }), encoding="utf-8")
+        return target, spec
+
+    def test_patching_records_an_entry(self):
+        with tempfile.TemporaryDirectory() as td:
+            target, spec = self._patch(td)
+            journal_path = pathlib.Path(td) / "j.jsonl"
+            pe_patcher.apply_patch_spec(td, spec, journal_path=journal_path)
+            entries = journal.Journal(journal_path).entries()
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["tool"], "patch-pe")
+        self.assertTrue(entries[0]["backup"])
+        self.assertNotEqual(entries[0]["before_sha256"], entries[0]["after_sha256"])
+
+    def test_undo_restores_the_original_bytes(self):
+        with tempfile.TemporaryDirectory() as td:
+            target, spec = self._patch(td)
+            journal_path = pathlib.Path(td) / "j.jsonl"
+            pe_patcher.apply_patch_spec(td, spec, journal_path=journal_path)
+            self.assertEqual(target.read_bytes()[:8], b"\xff" * 8)
+            result = journal.Journal(journal_path).undo(1)
+            self.assertEqual(result["results"][0]["status"], "restored")
+            self.assertEqual(target.read_bytes()[:8], bytes(8))
+
+    def test_undo_refuses_when_the_file_changed_afterwards(self):
+        """Restoring the backup would silently discard the later edit."""
+        with tempfile.TemporaryDirectory() as td:
+            target, spec = self._patch(td)
+            journal_path = pathlib.Path(td) / "j.jsonl"
+            pe_patcher.apply_patch_spec(td, spec, journal_path=journal_path)
+            target.write_bytes(b"edited by something else" + bytes(32))
+            result = journal.Journal(journal_path).undo(1)
+            after = target.read_bytes()
+        self.assertEqual(result["results"][0]["status"], "skipped")
+        self.assertIn("changed since", result["results"][0]["reason"])
+        self.assertTrue(after.startswith(b"edited by something else"))
+
+    def test_dry_run_changes_nothing(self):
+        with tempfile.TemporaryDirectory() as td:
+            target, spec = self._patch(td)
+            journal_path = pathlib.Path(td) / "j.jsonl"
+            pe_patcher.apply_patch_spec(td, spec, journal_path=journal_path)
+            before = target.read_bytes()
+            result = journal.Journal(journal_path).undo(1, dry_run=True)
+            self.assertEqual(result["results"][0]["status"], "would-restore")
+            self.assertEqual(target.read_bytes(), before)
+
+    def test_undo_without_a_backup_is_skipped_not_forced(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = journal.Journal(pathlib.Path(td) / "j.jsonl")
+            target = pathlib.Path(td) / "x.bin"
+            target.write_bytes(b"data")
+            # after_sha256 must match the file, or the earlier "changed since"
+            # guard fires first and this never reaches the no-backup path.
+            book.record(tool="test", target=target, before_sha256="a" * 64,
+                        after_sha256=journal.sha256_of(target), backup=None)
+            result = book.undo(1)
+            self.assertEqual(result["results"][0]["status"], "skipped")
+            self.assertIn("no backup", result["results"][0]["reason"])
+
+    def test_a_missing_journal_is_empty_not_an_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = journal.Journal(pathlib.Path(td) / "absent.jsonl")
+            self.assertEqual(book.entries(), [])
+            self.assertEqual(book.undo(1)["results"], [])
+
+    def test_malformed_lines_are_ignored(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "j.jsonl"
+            path.write_text('{"tool": "x"}\nnot json\n\n', encoding="utf-8")
+            entries = journal.Journal(path).entries()
+        self.assertEqual(len(entries), 1)
+
+    def test_cli_reports_and_exits_nonzero_when_something_was_skipped(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = journal.Journal(pathlib.Path(td) / "j.jsonl")
+            target = pathlib.Path(td) / "x.bin"
+            target.write_bytes(b"data")
+            book.record(tool="t", target=target, before_sha256="a" * 64,
+                        after_sha256="b" * 64, backup=None)
+            res = _run_cli("undo", "--journal", str(book.path))
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("skipped", res.stdout)
 
 
 if __name__ == "__main__":

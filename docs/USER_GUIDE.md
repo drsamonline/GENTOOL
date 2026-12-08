@@ -168,7 +168,12 @@ To undo:
 
 ```powershell
 python -m gentool_cli patch-pe C:\LegacyApp --restore
+python -m gentool_cli undo --last 1          # or --all, or --dry-run first
 ```
+
+`undo` reads the journal every change is recorded in, so you do not need to know
+which backup directory belongs to which run. It refuses to restore a file that has
+changed since, rather than discarding the later edit.
 
 ### Shim it at load time
 
@@ -263,7 +268,7 @@ reports only what it introduced.
 | Command | What it writes | How to undo |
 |---|---|---|
 | `sanitize-ini` | the INI, plus `app.ini.bak_<ts>` | copy the backup back |
-| `patch-pe` | the binary, plus `_gentool_backup_<ts>/` | `patch-pe --restore` |
+| `patch-pe` | the binary, plus `_gentool_backup_<ts>/` and a journal entry | `patch-pe --restore` or `undo` |
 | `is6-extract` | extracted files, plus `_is6_backup_<ts>/` if overwriting | copy the backup back |
 | `synthesize-manifest` | `app.exe.manifest` | delete the file |
 | `sxs-manifest` | `app.exe.manifest` | delete the file |

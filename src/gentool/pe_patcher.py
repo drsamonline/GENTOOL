@@ -12,6 +12,7 @@ import time
 from typing import Dict, Iterable, List, Set
 
 from .fsutil import atomic_write, make_writable
+from .journal import Journal
 
 
 def _compute_pe_checksum_slow(buf: bytes) -> int:
@@ -244,6 +245,7 @@ def apply_patch_spec(
     spec_path: pathlib.Path,
     backup: bool = True,
     dry_run: bool = False,
+    journal_path: pathlib.Path | None = None,
 ) -> Dict[str, object]:
     """Apply a JSON PE patch specification to binaries inside ``target_dir``.
 
@@ -263,6 +265,7 @@ def apply_patch_spec(
     if not isinstance(spec, dict) or not spec:
         raise PatchSpecError(f"{spec_path}: spec must be a non-empty JSON object")
 
+    journal = Journal(journal_path)
     target_root = pathlib.Path(target_dir).resolve()
     if not target_root.is_dir():
         raise NotADirectoryError(f"Target directory not found: {target_root}")
@@ -293,13 +296,24 @@ def apply_patch_spec(
     try:
         for item in pending:
             fp = item["path"]
+            backup_path = None
             if backup:
                 bp = bak_dir / item["rel"]
                 bp.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(fp, bp)
+                backup_path = bp
             make_writable(fp)
             atomic_write(fp, item["patched"])
             written.append(item)
+            # Record the change so `gentool undo` can reverse it without the
+            # user hunting for a backup directory by timestamp.
+            journal.record(
+                tool="patch-pe",
+                target=fp,
+                before_sha256=hashlib.sha256(item["original"]).hexdigest(),
+                after_sha256=hashlib.sha256(item["patched"]).hexdigest(),
+                backup=backup_path,
+            )
     except BaseException as exc:
         for item in reversed(written):
             try:

@@ -37,6 +37,7 @@ from gentool.scanner import (
     scan_to_sarif,
 )
 from gentool.shim_builder import build_wincompat32_dll
+from gentool.journal import Journal
 from gentool.shim_config import render_shim_ini, validate_shim_ini
 from gentool.shim_telemetry import summarize as summarize_shim_log
 from gentool.shortcut import create_shim_shortcut
@@ -138,6 +139,19 @@ def main() -> int:
     )
     p_patch.add_argument("--no-backup", action="store_true", help="Do not write a _gentool_backup_<timestamp> copy")
     p_patch.add_argument("--restore", action="store_true", help="Restore files from the most recent backup and exit")
+
+    p_undo = sub.add_parser(
+        "undo", help="Reverse recent file changes recorded in the journal"
+    )
+    p_undo.add_argument("--journal", type=pathlib.Path, default=None,
+                        help="Journal file; defaults to the per-user location")
+    p_undo.add_argument("--last", type=int, default=1,
+                        help="How many recent changes to reverse")
+    p_undo.add_argument("--all", action="store_true",
+                        help="Reverse every change in the journal")
+    p_undo.add_argument("--dry-run", action="store_true",
+                        help="Report what would be restored without writing")
+    p_undo.add_argument("--json", action="store_true", help="Emit JSON instead of text")
 
     p_shimini = sub.add_parser(
         "shim-ini", help="Validate a wincompat.ini against the keys the shim understands"
@@ -437,6 +451,24 @@ def main() -> int:
             )
             return 1
         return 0
+
+    if args.cmd == "undo":
+        book = Journal(args.journal)
+        if not book.entries():
+            print(f"No journal entries in {book.path}", file=sys.stderr)
+            return 1
+        count = 0 if args.all else max(1, args.last)
+        res = book.undo(count, dry_run=args.dry_run)
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"Journal: {res['journal']}")
+            for item in res["results"]:
+                print(f"  {item['status']:18s} {item['target']}")
+                if item["reason"]:
+                    print(f"                     {item['reason']}")
+            print(f"\n{res['restored']} restored, {res['skipped']} skipped")
+        return 0 if res["skipped"] == 0 else 1
 
     if args.cmd == "shim-ini":
         try:

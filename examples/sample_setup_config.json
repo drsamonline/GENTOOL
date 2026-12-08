@@ -6,7 +6,17 @@
   "main_exe": "app.exe",
   "uninstall_key": "GentoolLegacyApp",
   "ini_file": "app.ini",
-  "writable_dirs": ["Data", "Log"],
+  "writable_dirs": [
+    "Data",
+    "Log"
+  ],
   "source_dir": "./staged_app",
-  "exclude_patterns": ["*.bak*", "*.orig", "*.tmp", "_gentool_backup_*"]
+  "exclude_patterns": [
+    "*.bak*",
+    "*.orig",
+    "*.tmp",
+    "_gentool_backup_*"
+  ],
+  "arch": "x64",
+  "per_machine": false
 }

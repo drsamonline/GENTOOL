@@ -174,6 +174,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   what is explicitly out of scope.
 
 ### Added
+- **`gentool undo` — a journal of every change, and a way back (E38).** Every
+  `patch-pe` run now appends a line to a JSONL journal: the tool, the target, the
+  before- and after-hash, and the backup path. `undo` reverses the last N changes
+  without the user reconstructing anything from backup directory names.
+
+  Two rules keep undo safe rather than destructive. An entry is only reversed when
+  the file still has the hash it had after the change — if something else edited it
+  since, undo refuses and says so rather than discarding that later work. And
+  nothing is deleted: the backup is copied back and the undo itself is journalled.
+
+  The journal lives at `%LOCALAPPDATA%\gentool\journal.jsonl` on Windows and
+  `$XDG_DATA_HOME/gentool/journal.jsonl` elsewhere; `--journal` overrides it.
+  A read-only home directory never aborts an otherwise-fine patch.
+- **The generated installer now registers a complete uninstall entry (E46).** The
+  stub already wrote `Uninstall.exe` and an Add/Remove Programs key, but Apps &
+  Features showed a blank version and size. It now also writes `DisplayVersion`,
+  `DisplayIcon`, `EstimatedSize` and `QuietUninstallString` (which is what winget
+  and most deployment tools look for). A new `per_machine` config flag installs to
+  HKLM instead of HKCU, and uninstall removes the key from whichever hive it was
+  written to.
 - **Stub architecture is selectable (E44).** `build-installer` and `build-patcher`
   take `--arch {x64,x86}`, the config takes an `arch` key, and both validate it
   before anything is compiled. Aliases (`amd64`, `win32`) normalise.
