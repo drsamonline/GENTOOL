@@ -1555,7 +1555,8 @@ class GentoolCoreTests(unittest.TestCase):
                 "if mode == 'sign':\n"
                 "    with target.open('ab') as fh:\n"
                 "        fh.write(b'\\nGENTOOL_FAKE_SIGNATURE\\n')\n"
-                "log.write_text(json.dumps(entry), encoding='utf-8')\n",
+                "with log.open('a', encoding='utf-8') as fh:\n"
+                "    fh.write(json.dumps(entry) + '\\n')\n",
                 encoding="utf-8",
             )
 
@@ -1590,8 +1591,14 @@ class GentoolCoreTests(unittest.TestCase):
             self.assertIn("***", signed["command"])
             self.assertNotIn("s3cret", " ".join(signed["command"]))
 
-            entry = json.loads(log_path.read_text(encoding="utf-8"))
-            self.assertEqual(entry["mode"], "sign")
+            # Verification is on by default now, so the fake is called twice:
+            # sign first, then verify. The log appends one line per invocation.
+            entries = [json.loads(line) for line in
+                       log_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+            self.assertEqual(entries[0]["mode"], "sign", "the first call must be sign")
+            self.assertEqual([e["mode"] for e in entries], ["sign", "verify"],
+                             "signing must be followed by verification")
+            entry = entries[0]
             argv = entry["argv"]
             self.assertEqual(argv[0], "sign")
             self.assertIn("/fd", argv)
