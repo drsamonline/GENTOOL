@@ -18,7 +18,7 @@ import os
 import pathlib
 import shutil
 import subprocess
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 DEFAULT_TIMESTAMP_URL = "http://timestamp.digicert.com"
 DIGESTS = ("sha1", "sha256", "sha384", "sha512")
@@ -148,6 +148,47 @@ def _run(argv: List[str], timeout: float) -> subprocess.CompletedProcess:
         raise RuntimeError(f"signing timed out after {timeout}s") from None
 
 
+def verify_signature(
+    target: pathlib.Path,
+    command: Optional[List[str]] = None,
+    timeout: float = 120.0,
+) -> Dict[str, Any]:
+    """Check an Authenticode signature with ``signtool verify /pa``.
+
+    ``/pa`` is the policy that matters: without it signtool will happily accept a
+    signature chained to a root the machine does not trust. This is the check the
+    release gate runs, and the one :func:`sign_executable` runs after signing when
+    ``verify`` is enabled.
+
+    Returns ``{signed, ok, tool, output}``. ``ok`` is false when signtool is
+    absent, because "could not check" is not "verified".
+    """
+    target = pathlib.Path(target)
+    if not target.is_file():
+        raise FileNotFoundError(f"verification target not found: {target}")
+
+    if command is None:
+        tool = find_signtool()
+        if tool is None:
+            return {
+                "signed": False,
+                "ok": False,
+                "tool": None,
+                "output": "signtool not found; cannot verify",
+            }
+        command = [str(tool)]
+
+    argv = list(command) + ["verify", "/pa", "/q", str(target)]
+    proc = _run(argv, timeout)
+    output = ((proc.stdout or "") + (proc.stderr or "")).strip()
+    return {
+        "signed": proc.returncode == 0,
+        "ok": proc.returncode == 0,
+        "tool": command[0] if command else None,
+        "output": output or ("verified" if proc.returncode == 0 else "no output"),
+    }
+
+
 def sign_executable(
     target: pathlib.Path,
     config: Dict[str, Any],
@@ -183,7 +224,10 @@ def sign_executable(
         raise RuntimeError(f"signtool sign failed (exit {proc.returncode}): {tail}")
 
     verified: bool | None = None
-    if config.get("verify", False):
+    # Verification is on by default. Signing without checking produced a build
+    # that reported success while carrying a signature the machine would not
+    # accept; the config can still turn it off, but it has to say so.
+    if config.get("verify", True):
         verify_argv = list(command) + ["verify", "/pa", str(target)]
         verify_proc = _run(verify_argv, timeout)
         verified = verify_proc.returncode == 0

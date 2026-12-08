@@ -174,6 +174,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   what is explicitly out of scope.
 
 ### Added
+- **Stub architecture is selectable (E44).** `build-installer` and `build-patcher`
+  take `--arch {x64,x86}`, the config takes an `arch` key, and both validate it
+  before anything is compiled. Aliases (`amd64`, `win32`) normalise.
+
+  ARM64 is refused with an explanation rather than a compiler error: the stubs are
+  .NET Framework 4.x WinForms, and there is no ARM64 build of .NET Framework.
+  ARM64 Windows runs x64 code under emulation, so an x64 stub is already the
+  correct artifact there.
+- **Signatures are verified, not assumed (E48).** `signing.verify_signature()` runs
+  `signtool verify /pa` — the policy that rejects a chain the machine does not
+  trust. `sign_executable` now verifies by default after signing, instead of
+  trusting `signtool sign`'s exit code, and `tools/verify_release.py` gates the
+  release pipeline once `GENTOOL_REQUIRE_SIGNATURE` is set. A missing signtool
+  counts as *not verified*, never as verified.
 - **A fuzz corpus and a nightly coverage-guided harness (E63).**
   `tests/fuzz/corpus/` holds eleven seeds — minidumps, InstallShield headers and a
   real cabinet set, ZIPs, and PEs — and `tests/fuzz/fuzz_parsers.py` routes each

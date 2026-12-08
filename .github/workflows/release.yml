@@ -66,6 +66,13 @@ jobs:
         run: |
           python tools/build_portable_zip.py --verify-reproducible --out dist/portable/gentool-${{ github.ref_name }}-windows-x64.zip
 
+      - name: Verify signatures
+        env:
+          # Set the repository variable to 1 once a signing certificate is wired
+          # up. Until then this reports and does not gate.
+          GENTOOL_REQUIRE_SIGNATURE: ${{ vars.GENTOOL_REQUIRE_SIGNATURE }}
+        run: python tools/verify_release.py --dist dist
+
       - name: Write release manifest
         env:
           GITHUB_SHA: ${{ github.sha }}

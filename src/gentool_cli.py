@@ -162,10 +162,14 @@ def main() -> int:
     p_inst = sub.add_parser("build-installer", help="Build standalone x64 Setup.exe from config")
     p_inst.add_argument("--config", type=pathlib.Path, required=True, help="Setup config JSON, as in examples/sample_setup_config.json")
     p_inst.add_argument("--out", type=pathlib.Path, required=True, help="Path of the Setup .exe to write")
+    p_inst.add_argument("--arch", choices=("x64", "x86"), default=None,
+                        help="Stub architecture, overriding the config; ARM64 is unavailable for .NET Framework")
 
     p_pk = sub.add_parser("build-patcher", help="Build standalone x64 Patch.exe from config")
     p_pk.add_argument("--config", type=pathlib.Path, required=True, help="Patch config JSON, as in examples/sample_patch_config.json")
     p_pk.add_argument("--out", type=pathlib.Path, required=True, help="Path of the Patch .exe to write")
+    p_pk.add_argument("--arch", choices=("x64", "x86"), default=None,
+                      help="Stub architecture, overriding the config; ARM64 is unavailable for .NET Framework")
 
     p_prof = sub.add_parser("apply-profile", help="Run a declarative JSON compatibility profile")
     p_prof.add_argument("profile", type=pathlib.Path, help="Profile JSON describing the steps to run")

@@ -83,6 +83,7 @@ Build standalone x64 Setup.exe from config
 |---|---|
 | `--config` PATH | Setup config JSON, as in examples/sample_setup_config.json |
 | `--out` PATH | Path of the Setup .exe to write |
+| `--arch` ARCH — one of `x64`, `x86` | Stub architecture, overriding the config; ARM64 is unavailable for .NET Framework |
 
 ### `build-patcher`
 
@@ -94,6 +95,7 @@ Build standalone x64 Patch.exe from config
 |---|---|
 | `--config` PATH | Patch config JSON, as in examples/sample_patch_config.json |
 | `--out` PATH | Path of the Patch .exe to write |
+| `--arch` ARCH — one of `x64`, `x86` | Stub architecture, overriding the config; ARM64 is unavailable for .NET Framework |
 
 ### `build-shim`
 

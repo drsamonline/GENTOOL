@@ -66,6 +66,23 @@ def load_setup_config(path: pathlib.Path) -> Dict[str, Any]:
         )
     data["exclude_patterns"] = excludes
 
+    # Validate the architecture here rather than at compile time, so a bad value
+    # is a config error before anything is built.
+    arch = str(data.get("arch", "x64")).strip().lower()
+    if arch in ("amd64", "x86_64"):
+        arch = "x64"
+    if arch in ("i386", "i686", "win32"):
+        arch = "x86"
+    if arch == "arm64":
+        raise ConfigError(
+            f"setup config {path}: 'arch' cannot be arm64 - the stubs are .NET Framework "
+            f"4.x WinForms and there is no ARM64 build of .NET Framework. Use x64; ARM64 "
+            f"Windows runs x64 code under emulation."
+        )
+    if arch not in ("x64", "x86"):
+        raise ConfigError(f"setup config {path}: 'arch' must be 'x64' or 'x86', got {arch!r}")
+    data["arch"] = arch
+
     split = data.get("split_size")
     if split is not None:
         try:

@@ -22,7 +22,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
 | Total audit findings | 36 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
-| Next batch | **E48 signing gate · E44 multi-arch · E46 installer completeness** |
+| Next batch | **E46 installer completeness · E38 journal/undo** |
 | CI workflows | ci.yml (8 jobs), pages.yml, release.yml, fuzz.yml (nightly) |
 
 ## The blocking defects, in one line each
@@ -51,7 +51,9 @@ Before this batch the repository was **empty** — zero commits, no branches.
 |---|---|
 | E45 — reproducible zip, verified in CI | done, `--verify-reproducible` |
 | E47 — `MANIFEST.json` with size + SHA-256 | done, 7 tests |
-| E48 — signing gate in CI · E44 multi-arch stubs · E46 installer completeness | pending |
+| E48 — signature verification + release gate | done |
+| E44 — x64/x86 stubs, ARM64 explained | done |
+| E46 — installer completeness | pending |
 
 ## Phase 4 — diagnostics depth (in progress)
 

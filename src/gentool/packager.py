@@ -110,15 +110,48 @@ def _no_compiler_error() -> FileNotFoundError:
     )
 
 
-def compile_x64_stub(
+#: Architectures the stubs can be compiled for.
+#:
+#: ARM64 is deliberately absent. The stubs are .NET Framework 4.x WinForms, and
+#: there is no ARM64 build of .NET Framework — ARM64 Windows runs x64 and x86
+#: code under emulation, so an x64 stub is the correct artifact on an ARM64
+#: machine and a separate build would be both impossible and unnecessary.
+STUB_ARCHITECTURES = ("x64", "x86")
+
+_DEFAULT_ARCH = "x64"
+
+
+def _validate_arch(arch: str) -> str:
+    arch = (arch or _DEFAULT_ARCH).strip().lower()
+    if arch in ("amd64", "x86_64"):
+        arch = "x64"
+    if arch in ("i386", "i686", "win32"):
+        arch = "x86"
+    if arch == "arm64":
+        raise ValueError(
+            "arm64 stubs are not supported: the stubs are .NET Framework 4.x WinForms, "
+            "and there is no ARM64 build of .NET Framework. ARM64 Windows runs x64 code "
+            "under emulation, so build x64."
+        )
+    if arch not in STUB_ARCHITECTURES:
+        raise ValueError(
+            f"arch must be one of {STUB_ARCHITECTURES} (or arm64 for the error message), "
+            f"got {arch!r}"
+        )
+    return arch
+
+
+def compile_stub(
     stub_cs: pathlib.Path,
     out_exe: pathlib.Path,
     csc: Optional[List[str]] = None,
+    arch: str = _DEFAULT_ARCH,
 ) -> bytes:
-    """Compile a 64-bit WinForms C# stub so >2 GB payloads run without WoW64 hangs."""
+    """Compile a WinForms C# stub for ``arch`` so large payloads avoid WoW64 hangs."""
     stub_cs = pathlib.Path(stub_cs)
     if not stub_cs.is_file():
         raise FileNotFoundError(f"Stub source not found: {stub_cs}")
+    arch = _validate_arch(arch)
 
     command = list(csc) if csc else find_csc()
     if not command:
@@ -129,7 +162,7 @@ def compile_x64_stub(
         *command,
         "/nologo",
         "/target:winexe",
-        "/platform:x64",
+        f"/platform:{arch}",
         "/optimize+",
         f"/out:{out_exe}",
         *_REFERENCES,
@@ -148,6 +181,11 @@ def compile_x64_stub(
     if not out_exe.is_file():
         raise RuntimeError(f"Compiler reported success but produced no file: {out_exe}")
     return out_exe.read_bytes()
+
+
+def compile_x64_stub(stub_cs, out_exe, csc=None):
+    """Backwards-compatible alias for ``compile_stub(..., arch="x64")``."""
+    return compile_stub(stub_cs, out_exe, csc=csc, arch="x64")
 
 
 def _matches_any(rel_posix: str, patterns: List[str]) -> bool:
@@ -193,8 +231,9 @@ def build_installer(
     out_exe: pathlib.Path,
     stub_cs: pathlib.Path,
     split_size: int | None = None,
+    arch: str | None = None,
 ) -> Dict[str, object]:
-    """Bundle a config-driven standalone x64 Setup.exe from a source directory."""
+    """Bundle a config-driven standalone Setup.exe from a source directory."""
     config_path = pathlib.Path(config_path)
     cfg = load_setup_config(config_path)
     src_dir = resolve_dir(config_path.parent, cfg["source_dir"])
@@ -205,7 +244,7 @@ def build_installer(
     with tempfile.TemporaryDirectory() as tmp:
         tmp_p = pathlib.Path(tmp)
         stub_exe = tmp_p / "GenericSetupStub.exe"
-        stub_bytes = compile_x64_stub(stub_cs, stub_exe)
+        stub_bytes = compile_stub(stub_cs, stub_exe, arch=arch or cfg.get("arch", _DEFAULT_ARCH))
         sign_result = None
         if cfg.get("signing"):
             # Sign the stub *before* the payload overlay is appended: Authenticode
@@ -283,15 +322,16 @@ def build_patcher(
     config_path: pathlib.Path,
     out_exe: pathlib.Path,
     stub_cs: pathlib.Path,
+    arch: str | None = None,
 ) -> Dict[str, object]:
-    """Bundle a config-driven standalone x64 Patch.exe with manifest and backup policies."""
+    """Bundle a config-driven standalone Patch.exe with manifest and backup policies."""
     config_path = pathlib.Path(config_path)
     cfg = load_patch_config(config_path)
     base_dir = config_path.parent
     with tempfile.TemporaryDirectory() as tmp:
         tmp_p = pathlib.Path(tmp)
         stub_exe = tmp_p / "GenericPatchStub.exe"
-        stub_bytes = compile_x64_stub(stub_cs, stub_exe)
+        stub_bytes = compile_stub(stub_cs, stub_exe, arch=arch or cfg.get("arch", _DEFAULT_ARCH))
         sign_result = None
         if cfg.get("signing"):
             sign_result = sign_executable(stub_exe, cfg["signing"])
@@ -337,6 +377,8 @@ def build_patcher(
 
 
 __all__ = [
+    "STUB_ARCHITECTURES",
+    "compile_stub",
     "CSC_X64",
     "ConfigError",
     "build_installer",

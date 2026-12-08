@@ -37,9 +37,9 @@ from gentool import (  # noqa: E402
     ini_sanitizer,
     is6_cab,
     manifest,
-    packager,
     pe_patcher,
     report,
+    packager,
     scanner,
     shim_config,
     signing,
@@ -1742,6 +1742,87 @@ class FuzzCorpusTests(unittest.TestCase):
             # With the bounds check the reader degrades instead of dying, which is
             # better still - but it must never raise struct.error.
             self.assertIsInstance(report, dict)
+
+class StubArchitectureTests(unittest.TestCase):
+    """E44: the stubs are compiled for a validated architecture."""
+
+    def test_supported_architectures(self):
+        self.assertEqual(set(packager.STUB_ARCHITECTURES), {"x64", "x86"})
+
+    def test_aliases_normalise(self):
+        for given, expected in (("amd64", "x64"), ("x86_64", "x64"), ("i386", "x86"),
+                                ("win32", "x86"), ("X64", "x64")):
+            with self.subTest(given=given):
+                self.assertEqual(packager._validate_arch(given), expected)
+
+    def test_arm64_is_refused_with_a_reason(self):
+        with self.assertRaises(ValueError) as caught:
+            packager._validate_arch("arm64")
+        message = str(caught.exception)
+        self.assertIn("no ARM64 build of .NET Framework", message)
+        self.assertIn("x64", message)
+
+    def test_nonsense_architecture_is_refused(self):
+        with self.assertRaises(ValueError):
+            packager._validate_arch("mips")
+
+    def test_config_validates_arch_before_a_build(self):
+        import json
+
+        base = {
+            "app_name": "X", "version": "1", "default_dir": r"C:\X",
+            "main_exe": "x.exe", "source_dir": ".",
+        }
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            good = root / "good.json"
+            good.write_text(json.dumps(dict(base, arch="AMD64")), encoding="utf-8")
+            self.assertEqual(config.load_setup_config(good)["arch"], "x64")
+
+            bad = root / "bad.json"
+            bad.write_text(json.dumps(dict(base, arch="arm64")), encoding="utf-8")
+            with self.assertRaises(config.ConfigError) as caught:
+                config.load_setup_config(bad)
+            self.assertIn("arm64", str(caught.exception))
+
+
+class SignatureVerificationTests(unittest.TestCase):
+    """E48: a signature nobody checked is a guess."""
+
+    def _fake_tool(self, root, exit_code):
+        script = pathlib.Path(root) / ("ok-tool" if exit_code == 0 else "bad-tool")
+        script.write_text(f"#!/bin/sh\nexit {exit_code}\n", encoding="ascii")
+        script.chmod(0o755)
+        return [str(script)]
+
+    def test_verified_signature_reports_ok(self):
+        with tempfile.TemporaryDirectory() as td:
+            target = pathlib.Path(td) / "app.exe"
+            target.write_bytes(b"MZ" + bytes(64))
+            result = signing.verify_signature(target, command=self._fake_tool(td, 0))
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["signed"])
+
+    def test_rejected_signature_reports_not_ok(self):
+        with tempfile.TemporaryDirectory() as td:
+            target = pathlib.Path(td) / "app.exe"
+            target.write_bytes(b"MZ" + bytes(64))
+            result = signing.verify_signature(target, command=self._fake_tool(td, 1))
+        self.assertFalse(result["ok"])
+
+    def test_missing_signtool_is_not_treated_as_verified(self):
+        """'Could not check' must never read as 'verified'."""
+        with tempfile.TemporaryDirectory() as td:
+            target = pathlib.Path(td) / "app.exe"
+            target.write_bytes(b"MZ" + bytes(64))
+            result = signing.verify_signature(target, command=None)
+        if result["tool"] is None:
+            self.assertFalse(result["ok"])
+
+    def test_missing_target_is_an_error(self):
+        with self.assertRaises(FileNotFoundError):
+            signing.verify_signature(pathlib.Path("does-not-exist.exe"))
+
 
 if __name__ == "__main__":
     unittest.main()
