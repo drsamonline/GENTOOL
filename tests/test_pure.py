@@ -1790,10 +1790,15 @@ class SignatureVerificationTests(unittest.TestCase):
     """E48: a signature nobody checked is a guess."""
 
     def _fake_tool(self, root, exit_code):
-        script = pathlib.Path(root) / ("ok-tool" if exit_code == 0 else "bad-tool")
-        script.write_text(f"#!/bin/sh\nexit {exit_code}\n", encoding="ascii")
-        script.chmod(0o755)
-        return [str(script)]
+        """A stand-in signtool, written in Python so it runs on every platform.
+
+        A shell script would be cheaper, but Windows cannot execute one: the
+        first version of this test failed with WinError 193 there and nowhere
+        else.
+        """
+        script = pathlib.Path(root) / ("ok_tool.py" if exit_code == 0 else "bad_tool.py")
+        script.write_text(f"import sys\nsys.exit({exit_code})\n", encoding="ascii")
+        return [sys.executable, str(script)]
 
     def test_verified_signature_reports_ok(self):
         with tempfile.TemporaryDirectory() as td:
