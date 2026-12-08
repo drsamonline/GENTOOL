@@ -64,6 +64,39 @@ def normalise(text: str, app: pathlib.Path) -> str:
     return text
 
 
+def normalise_sarif(document: dict, app: pathlib.Path) -> dict:
+    """Normalise a SARIF document structurally rather than by string surgery.
+
+    String replacement was not portable: on Windows the source root is a
+    ``file:///C:/...`` URI built from the resolved path, which can differ from the
+    path the test resolved (8.3 short names, separator style, percent-encoding).
+    Rewriting the known fields is deterministic on every platform.
+    """
+    resolved = str(app.resolve())
+    variants = {resolved, resolved.replace("\\", "/"), app.as_posix()}
+
+    def scrub(value):
+        if isinstance(value, dict):
+            return {key: scrub(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [scrub(item) for item in value]
+        if isinstance(value, str):
+            for variant in variants:
+                if variant and variant in value:
+                    value = value.replace(variant, TARGET_PLACEHOLDER)
+            if value.startswith("file://"):
+                return "file://" + TARGET_PLACEHOLDER + "/"
+            return value
+        return value
+
+    document = scrub(document)
+    for run in document.get("runs", []):
+        bases = run.get("originalUriBaseIds")
+        if isinstance(bases, dict) and "SRCROOT" in bases:
+            bases["SRCROOT"] = {"uri": "file://" + TARGET_PLACEHOLDER + "/"}
+    return document
+
+
 def _check_or_update(name: str, actual: str) -> None:
     path = GOLDEN / name
     if os.environ.get("GENTOOL_UPDATE_GOLDEN"):
@@ -94,8 +127,9 @@ def test_markdown_report_matches_golden(report):
 
 def test_sarif_report_matches_golden(report):
     app, data = report
-    rendered = json.dumps(scanner.scan_to_sarif(data), indent=2, sort_keys=True) + "\n"
-    _check_or_update("scan_report.sarif", normalise(rendered, app))
+    document = normalise_sarif(scanner.scan_to_sarif(data), app)
+    rendered = json.dumps(document, indent=2, sort_keys=True) + "\n"
+    _check_or_update("scan_report.sarif", rendered)
 
 
 def test_html_report_matches_golden(report):

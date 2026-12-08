@@ -183,7 +183,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   The corpus is part of the test suite: a test asserts every seed still reaches its
   parser and fails cleanly, so the fuzzer never spends its budget rediscovering
   that a seed is broken.
-- **Golden-file tests for the report renderers (E64).** One fixed fixture, frozen
+- **Golden-file tests for the report renderers (E64).** SARIF is normalised
+  structurally — the source root and any absolute path are rewritten by walking the
+  document — rather than by string replacement, which was not portable: on Windows
+  the root is a `file:///C:/...` URI built from the resolved path, and the first
+  version of this test failed there for a golden file that was correct on Linux.
+  One fixed fixture, frozen
   as Markdown, SARIF and HTML in `tests/golden/`. Paths are normalised so the files
   are machine-independent, and regeneration requires `GENTOOL_UPDATE_GOLDEN=1` so a
   format change is always a deliberate act. A test also asserts the fixture
