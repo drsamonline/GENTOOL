@@ -29,7 +29,7 @@
 **gentool is a Windows toolkit.** Every artifact it produces is a Windows
 artifact, and releases are Windows x64 only.
 
-That said, the engine is pure Python byte manipulation, so 25 of the 30 commands
+That said, the engine is pure Python byte manipulation, so 27 of the 32 commands
 need no Windows API and run on Linux, macOS and in containers — enough to scan an
 application folder, produce a report, unpack an installer and build a patch spec
 on a build server.
@@ -42,6 +42,10 @@ on a build server.
 
 Off Windows the five fail with a message naming what does work, never a
 traceback. Full matrix: **[docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md)**.
+
+## How it fits together
+
+<img src="docs/assets/architecture.svg" alt="Four stages — diagnose, decide, remediate, repackage — with the module for each, plus the cross-cutting modules every stage depends on." width="100%">
 
 ## What this is
 
@@ -144,6 +148,9 @@ Every command, argument and default is in **[docs/CLI.md](docs/CLI.md)**.
 
 | | |
 |---|---|
+| [Architecture](docs/ARCHITECTURE.md) | The four stages and the module behind each |
+| [Decisions](docs/adr/) | Six ADRs: dependencies, GUI, recipes, licence, releases, patching |
+| [Adding a recipe](docs/RECIPE_GUIDE.md) | Fingerprint a build, write the fix, prove it applies |
 | [Installation](docs/INSTALLATION.md) | Portable zip, source, building the native helpers |
 | [User guide](docs/USER_GUIDE.md) | Diagnose → decide → remediate → repackage |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Every real error message, and what it means |

@@ -152,6 +152,14 @@ def check_documented_cli_claims() -> list[str]:
     return errs
 
 
+def _portable_block(source: str) -> str:
+    """The PORTABLE_COMMANDS tuple lives in _win32.py, not the CLI."""
+    win32 = (ROOT / "src" / "gentool" / "_win32.py").read_text(encoding="utf-8")
+    start = win32.find("PORTABLE_COMMANDS = (")
+    end = win32.find(")", start)
+    return win32[start:end]
+
+
 def check_command_count() -> list[str]:
     """The advertised command count must match the parser.
 
@@ -178,6 +186,21 @@ def check_command_count() -> list[str]:
         errs.append("docs/index.html has no CLI commands stat")
     elif int(stat.group(1)) != real:
         errs.append(f"landing page says {stat.group(1)} CLI commands, parser has {real}")
+
+    # Prose drifts too. "N of the M commands" appears in the README, the FAQ and
+    # the platform page; the machine-checked badge stayed right while these went
+    # stale twice. Check the pattern wherever it appears.
+    portable = len(re.findall(r'^    "', _portable_block(source), re.MULTILINE))
+    for doc in sorted((ROOT / "docs").glob("*.md")) + [ROOT / "README.md"]:
+        if doc.name in ("SESSION_STATE.md",):
+            continue  # an internal log; its history entries are meant to be dated
+        text = doc.read_text(encoding="utf-8")
+        for first, second in re.findall(r"(\d+) of (?:the )?(\d+) commands", text):
+            if int(second) != real or int(first) != portable:
+                errs.append(
+                    f"{doc.name} says '{first} of {second} commands', "
+                    f"actual is {portable} of {real}"
+                )
 
     cli_doc = (ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
     documented = len(re.findall(r"^### `", cli_doc, re.MULTILINE))

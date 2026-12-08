@@ -27,7 +27,7 @@ does not do it.
 Partly, and the split is documented precisely in
 [PLATFORM_SUPPORT.md](PLATFORM_SUPPORT.md).
 
-- **25 of 30 commands** are pure Python byte manipulation and run anywhere:
+- **27 of 32 commands** are pure Python byte manipulation and run anywhere:
   scanning, patching, unpacking InstallShield cabinets, building a patch spec,
   building the runtime shim, validating recipes.
 - **5 commands** need Windows: `verify-ui`, `trace-ui`, `create-shim-shortcut`,

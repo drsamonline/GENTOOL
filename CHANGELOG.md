@@ -174,6 +174,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   what is explicitly out of scope.
 
 ### Added
+- **An architecture diagram (E52).** `docs/assets/architecture.svg` is hand-authored
+  — four stages with the module behind each, the cross-cutting modules every stage
+  depends on, and the three surfaces. It renders in the README without a renderer
+  and reads in a diff.
+- **Six architecture decision records (E53).** `docs/adr/` covers the decisions
+  that would otherwise be re-argued: one runtime dependency, native Win32 over a
+  webview, metadata-only recipes, MIT to PolyForm, Windows-only releases, and
+  two-phase patching. Each records its cost, because a decision without a stated
+  cost is a preference.
+- **A recipe contributing guide (E54).** `docs/RECIPE_GUIDE.md` is the whole path:
+  fingerprint the build, pick the least invasive fix, write the JSON, validate it,
+  prove it with `scan-diff`, add the test.
+- **Session state moved out of the repository root (E55).**
+  `docs/SESSION_STATE.md`, with a banner saying it is an internal work log rather
+  than user documentation.
 - **`gentool undo` — a journal of every change, and a way back (E38).** Every
   `patch-pe` run now appends a line to a JSONL journal: the tool, the target, the
   before- and after-hash, and the backup path. `undo` reverses the last N changes

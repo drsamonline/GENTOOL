@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1000" width="1440" height="1000" role="img" aria-labelledby="t d">
+  <title id="t">gentool architecture</title>
+  <desc id="d">Four stages — diagnose, decide, remediate, repackage — each with the modules that implement it, plus the cross-cutting modules every stage depends on.</desc>
+
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#4C8DFF"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3FB950"/>
+    </marker>
+    <style>
+      .bg{fill:#0D1117}
+      .band{fill:#121821;stroke:#1F2A37;stroke-width:1}
+      .stage{fill:#161C24;stroke:#263141;stroke-width:1.5;rx:12}
+      .stage-hi{stroke:#4C8DFF}
+      .mod{fill:#1B2330;stroke:#2B3646;stroke-width:1}
+      .h{font-family:"Segoe UI",-apple-system,Helvetica,Arial,sans-serif;font-weight:700;fill:#E6EDF3}
+      .s{font-family:"Segoe UI",-apple-system,Helvetica,Arial,sans-serif;fill:#9AA8B8}
+      .m{font-family:Consolas,Menlo,monospace;fill:#C9D6E4}
+      .num{font-family:"Segoe UI",-apple-system,Helvetica,Arial,sans-serif;font-weight:700;fill:#4C8DFF}
+      .edge{stroke:#4C8DFF;stroke-width:2;fill:none}
+      .edge2{stroke:#3FB950;stroke-width:2;fill:none;stroke-dasharray:5 4}
+      .rule{stroke:#263141;stroke-width:1}
+    </style>
+  </defs>
+
+  <rect class="bg" width="1440" height="1000"/>
+
+  <text class="h" x="56" y="62" font-size="30">gentool architecture</text>
+  <text class="s" x="56" y="90" font-size="15">One folder in. One report out. One installer out. Every write is atomic, journalled and reversible.</text>
+
+  <!-- inputs -->
+  <rect class="band" x="56" y="126" width="200" height="300" rx="12"/>
+  <text class="s" x="76" y="156" font-size="12" letter-spacing="1.4">INPUTS (UNTRUSTED)</text>
+  <g class="m" font-size="12.5">
+    <rect class="mod" x="72" y="172" width="168" height="34" rx="6"/><text x="84" y="193">app folder (EXE/DLL)</text>
+    <rect class="mod" x="72" y="214" width="168" height="34" rx="6"/><text x="84" y="235">data1.hdr + .cab</text>
+    <rect class="mod" x="72" y="256" width="168" height="34" rx="6"/><text x="84" y="277">crash.dmp</text>
+    <rect class="mod" x="72" y="298" width="168" height="34" rx="6"/><text x="84" y="319">app.ini</text>
+    <rect class="mod" x="72" y="340" width="168" height="34" rx="6"/><text x="84" y="361">ZIP / SFX / MSI</text>
+  </g>
+  <text class="s" x="72" y="400" font-size="11.5" font-style="italic">Every parser is property-tested</text>
+  <text class="s" x="72" y="416" font-size="11.5" font-style="italic">and fuzzed nightly.</text>
+
+  <!-- stage 1 -->
+  <rect class="stage stage-hi" x="300" y="126" width="250" height="300" rx="12"/>
+  <text class="num" x="320" y="156" font-size="13">01</text>
+  <text class="h" x="344" y="156" font-size="17">Diagnose</text>
+  <text class="s" x="320" y="178" font-size="11.5">Find the exact cause.</text>
+  <g class="m" font-size="12">
+    <rect class="mod" x="316" y="192" width="218" height="32" rx="6"/><text x="328" y="212">scanner.py</text>
+    <rect class="mod" x="316" y="232" width="218" height="32" rx="6"/><text x="328" y="252">pe_patcher (inspect)</text>
+    <rect class="mod" x="316" y="272" width="218" height="32" rx="6"/><text x="328" y="292">is6_cab.py</text>
+    <rect class="mod" x="316" y="312" width="218" height="32" rx="6"/><text x="328" y="332">dmp.py</text>
+    <rect class="mod" x="316" y="352" width="218" height="32" rx="6"/><text x="328" y="372">dep_resolver.py</text>
+    <rect class="mod" x="316" y="392" width="218" height="32" rx="6"/><text x="328" y="412">unpackers.py</text>
+  </g>
+
+  <!-- stage 2 -->
+  <rect class="stage stage-hi" x="596" y="126" width="230" height="300" rx="12"/>
+  <text class="num" x="616" y="156" font-size="13">02</text>
+  <text class="h" x="640" y="156" font-size="17">Decide</text>
+  <text class="s" x="616" y="178" font-size="11.5">Pick the smallest fix.</text>
+  <g class="m" font-size="12">
+    <rect class="mod" x="612" y="192" width="198" height="32" rx="6"/><text x="624" y="212">recipes.py</text>
+    <rect class="mod" x="612" y="232" width="198" height="32" rx="6"/><text x="624" y="252">diff_pe.py</text>
+    <rect class="mod" x="612" y="272" width="198" height="32" rx="6"/><text x="624" y="292">profile_runner.py</text>
+  </g>
+  <text class="s" x="612" y="330" font-size="11.5">A recipe is metadata only:</text>
+  <text class="s" x="612" y="346" font-size="11.5">a SHA-256 plus the regions</text>
+  <text class="s" x="612" y="362" font-size="11.5">known to fix that build.</text>
+  <text class="s" x="612" y="386" font-size="11.5" font-style="italic">Both hashes are mandatory.</text>
+
+  <!-- stage 3 -->
+  <rect class="stage stage-hi" x="872" y="126" width="240" height="300" rx="12"/>
+  <text class="num" x="892" y="156" font-size="13">03</text>
+  <text class="h" x="916" y="156" font-size="17">Remediate</text>
+  <text class="s" x="892" y="178" font-size="11.5">Smallest change that works.</text>
+  <g class="m" font-size="12">
+    <rect class="mod" x="888" y="192" width="208" height="32" rx="6"/><text x="900" y="212">ini_sanitizer.py</text>
+    <rect class="mod" x="888" y="232" width="208" height="32" rx="6"/><text x="900" y="252">manifest.py</text>
+    <rect class="mod" x="888" y="272" width="208" height="32" rx="6"/><text x="900" y="292">sxs.py</text>
+    <rect class="mod" x="888" y="312" width="208" height="32" rx="6"/><text x="900" y="332">pe_patcher.py</text>
+    <rect class="mod" x="888" y="352" width="208" height="32" rx="6"/><text x="900" y="372">shim_builder.py</text>
+    <rect class="mod" x="888" y="392" width="208" height="32" rx="6"/><text x="900" y="412">shortcut.py</text>
+  </g>
+
+  <!-- stage 4 -->
+  <rect class="stage stage-hi" x="1158" y="126" width="226" height="300" rx="12"/>
+  <text class="num" x="1178" y="156" font-size="13">04</text>
+  <text class="h" x="1202" y="156" font-size="17">Repackage</text>
+  <text class="s" x="1178" y="178" font-size="11.5">Ship it again.</text>
+  <g class="m" font-size="12">
+    <rect class="mod" x="1174" y="192" width="194" height="32" rx="6"/><text x="1186" y="212">is6_cab (extract)</text>
+    <rect class="mod" x="1174" y="232" width="194" height="32" rx="6"/><text x="1186" y="252">packager.py</text>
+    <rect class="mod" x="1174" y="272" width="194" height="32" rx="6"/><text x="1186" y="292">signing.py</text>
+    <rect class="mod" x="1174" y="312" width="194" height="32" rx="6"/><text x="1186" y="332">GenericSetupStub.cs</text>
+    <rect class="mod" x="1174" y="352" width="194" height="32" rx="6"/><text x="1186" y="372">GenericPatchStub.cs</text>
+  </g>
+  <text class="s" x="1174" y="404" font-size="11.5" font-style="italic">x64 stub: no WoW64 stall.</text>
+
+  <!-- stage arrows -->
+  <path class="edge" d="M256 276 H292" marker-end="url(#a)"/>
+  <path class="edge" d="M550 276 H588" marker-end="url(#a)"/>
+  <path class="edge" d="M826 276 H864" marker-end="url(#a)"/>
+  <path class="edge" d="M1112 276 H1150" marker-end="url(#a)"/>
+
+  <!-- outputs -->
+  <rect class="band" x="300" y="466" width="1084" height="104" rx="12"/>
+  <text class="s" x="320" y="494" font-size="12" letter-spacing="1.4">OUTPUT</text>
+  <g class="m" font-size="12.5">
+    <rect class="mod" x="316" y="506" width="240" height="44" rx="6"/>
+    <text x="330" y="525">report: text · JSON · SARIF</text>
+    <text x="330" y="542" class="s" font-size="11">Markdown · HTML (offline)</text>
+
+    <rect class="mod" x="576" y="506" width="240" height="44" rx="6"/>
+    <text x="590" y="525">patch spec (SHA-locked)</text>
+    <text x="590" y="542" class="s" font-size="11">orig + patched hash, regions</text>
+
+    <rect class="mod" x="836" y="506" width="240" height="44" rx="6"/>
+    <text x="850" y="525">wincompat32.dll + .lnk</text>
+    <text x="850" y="542" class="s" font-size="11">reversible: nothing patched</text>
+
+    <rect class="mod" x="1096" y="506" width="272" height="44" rx="6"/>
+    <text x="1110" y="525">Setup.exe / Patch.exe</text>
+    <text x="1110" y="542" class="s" font-size="11">signed, reproducible, MANIFEST.json</text>
+  </g>
+
+  <!-- cross-cutting -->
+  <line class="rule" x1="56" y1="612" x2="1384" y2="612"/>
+  <text class="s" x="56" y="644" font-size="12" letter-spacing="1.4">EVERY STAGE DEPENDS ON THESE</text>
+
+  <g font-size="12">
+    <rect class="mod" x="56" y="660" width="252" height="86" rx="10"/>
+    <text class="m" x="74" y="686" fill="#C9D6E4">fsutil.py</text>
+    <text class="s" x="74" y="708" font-size="11.5">atomic_write: temp, fsync,</text>
+    <text class="s" x="74" y="726" font-size="11.5">os.replace. No torn files.</text>
+
+    <rect class="mod" x="330" y="660" width="252" height="86" rx="10"/>
+    <text class="m" x="348" y="686" fill="#C9D6E4">journal.py</text>
+    <text class="s" x="348" y="708" font-size="11.5">before/after hash per write;</text>
+    <text class="s" x="348" y="726" font-size="11.5">gentool undo reverses it.</text>
+
+    <rect class="mod" x="604" y="660" width="252" height="86" rx="10"/>
+    <text class="m" x="622" y="686" fill="#C9D6E4">_win32.py</text>
+    <text class="s" x="622" y="708" font-size="11.5">Lazy DLL handles. 27 of 32</text>
+    <text class="s" x="622" y="726" font-size="11.5">commands run without Windows.</text>
+
+    <rect class="mod" x="878" y="660" width="252" height="86" rx="10"/>
+    <text class="m" x="896" y="686" fill="#C9D6E4">config.py</text>
+    <text class="s" x="896" y="708" font-size="11.5">Every config validated before</text>
+    <text class="s" x="896" y="726" font-size="11.5">a build; errors name the key.</text>
+
+    <rect class="mod" x="1152" y="660" width="216" height="86" rx="10"/>
+    <text class="m" x="1170" y="686" fill="#C9D6E4">report.py</text>
+    <text class="s" x="1170" y="708" font-size="11.5">One finding model for</text>
+    <text class="s" x="1170" y="726" font-size="11.5">every output format.</text>
+  </g>
+
+  <!-- surfaces -->
+  <line class="rule" x1="56" y1="790" x2="1384" y2="790"/>
+  <text class="s" x="56" y="822" font-size="12" letter-spacing="1.4">SURFACES</text>
+  <g font-size="12">
+    <rect class="mod" x="56" y="838" width="404" height="60" rx="10"/>
+    <text class="m" x="74" y="864" fill="#C9D6E4">gentool_cli.py — 32 subcommands</text>
+    <text class="s" x="74" y="884" font-size="11.5">The source of truth. docs/CLI.md is generated from it.</text>
+
+    <rect class="mod" x="484" y="838" width="404" height="60" rx="10"/>
+    <text class="m" x="502" y="864" fill="#C9D6E4">gentool-gui.exe — Rust Win32</text>
+    <text class="s" x="502" y="884" font-size="11.5">Shows the command it will run. One binary, no runtime.</text>
+
+    <rect class="mod" x="912" y="838" width="456" height="60" rx="10"/>
+    <text class="m" x="930" y="864" fill="#C9D6E4">WinCompatLaunch32.exe — x86 injector</text>
+    <text class="s" x="930" y="884" font-size="11.5">Loads wincompat32.dll into the child. No persistent hook.</text>
+  </g>
+
+  <text class="s" x="56" y="946" font-size="11.5">Windows 10/11 · Python 3.10+ · one runtime dependency (pefile) · no network code · PolyForm Noncommercial 1.0.0</text>
+</svg>

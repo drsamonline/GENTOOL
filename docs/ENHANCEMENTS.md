@@ -125,10 +125,10 @@ Full specification in [UI-DESIGN.md](UI-DESIGN.md). These are the build steps.
 |---|---|---|---|
 | **E50 — DONE** | **Generated CLI reference.** `tools/gen_cli_docs.py` walks the argparse tree and writes `docs/CLI.md` with every subcommand, argument, default and one example. A test fails when `docs/CLI.md` is stale. | 31 subcommands documented from the source of truth, never hand-drifting. | M |
 | **E51 — DONE** | **User-facing docs set.** `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `docs/TROUBLESHOOTING.md`, `docs/FAQ.md`, `docs/PRIVACY.md`. **[fleet]** `All4ONE` ships all five. | Someone who is not the author can use the tool. | L |
-| **E52** | **Architecture diagram.** One hand-authored SVG in `docs/assets/` showing scan → decide → remediate → package, with the module for each stage. No generated maps. | The README can explain the shape in one image. | S |
-| **E53** | **ADRs.** `docs/adr/` for the decisions that will otherwise be re-litigated: zero runtime dependencies, native Win32 over a webview, metadata-only recipe hub, MIT→PolyForm. | New contributors stop re-arguing settled questions. | M |
-| **E54** | **Contributing guide for recipes.** A step-by-step "add a compatibility recipe" path with the schema, a worked example and the test to run. | The hub can grow without the author. | S |
-| **E55** | **Session state hygiene.** Move `SESSION_STATE.md` to `docs/SESSION_STATE.md` and mark it as an internal log. **[fleet]** matches how the other repos keep internal notes out of the root. | Root stays a product surface. | S |
+| **E52 — DONE** | **Architecture diagram.** One hand-authored SVG in `docs/assets/` showing scan → decide → remediate → package, with the module for each stage. No generated maps. | The README can explain the shape in one image. | S |
+| **E53 — DONE** | **ADRs.** `docs/adr/` for the decisions that will otherwise be re-litigated: zero runtime dependencies, native Win32 over a webview, metadata-only recipe hub, MIT→PolyForm. | New contributors stop re-arguing settled questions. | M |
+| **E54 — DONE** | **Contributing guide for recipes.** A step-by-step "add a compatibility recipe" path with the schema, a worked example and the test to run. | The hub can grow without the author. | S |
+| **E55 — DONE** | **Session state hygiene.** Move `SESSION_STATE.md` to `docs/SESSION_STATE.md` and mark it as an internal log. **[fleet]** matches how the other repos keep internal notes out of the root. | Root stays a product surface. | S |
 
 ---
 
