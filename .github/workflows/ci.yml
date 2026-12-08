@@ -137,8 +137,13 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_all.ps1 -PythonExe python -SkipGui
 
       - name: Run gentool unit and live shim tests
+        # test_properties.py is excluded here on purpose. It writes a small file
+        # per hypothesis example, and on a Windows runner with Defender scanning
+        # every write that turns a 45-second suite into ten minutes. The parsers
+        # it exercises are platform-independent, and the Linux job runs the whole
+        # file on four Python versions.
         run: |
-          python -m unittest discover -s tests -p "test_*.py" -v
+          python -m pytest tests -q --ignore=tests/test_properties.py
 
       - name: Run repository self-checks
         run: |
