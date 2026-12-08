@@ -1,0 +1,67 @@
+name: fuzz
+
+# Coverage-guided fuzzing of the container parsers. Nightly rather than per-push:
+# the value comes from running for minutes, not seconds, and it is not a gate on
+# a pull request.
+on:
+  schedule:
+    - cron: "17 3 * * *"      # 03:17 UTC daily
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Seconds to fuzz each parser"
+        required: false
+        default: "120"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: dmp
+            prefix: dmp_
+          - name: is6
+            prefix: is6_
+          - name: zip
+            prefix: zip_
+          - name: pe
+            prefix: pe_
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install atheris
+
+      - name: Fuzz ${{ matrix.name }}
+        run: |
+          SECONDS_TO_RUN="${{ github.event.inputs.seconds || '120' }}"
+          mkdir -p /tmp/corpus
+          cp tests/fuzz/corpus/${{ matrix.prefix }}* /tmp/corpus/ 2>/dev/null || true
+          python tests/fuzz/fuzz_parsers.py /tmp/corpus -max_total_time="${SECONDS_TO_RUN}" \
+            -print_final_stats=1 -rss_limit_mb=2048
+
+      - name: Upload crashing input
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crash-${{ matrix.name }}
+          path: |
+            crash-*
+            timeout-*
+            oom-*
+          if-no-files-found: ignore

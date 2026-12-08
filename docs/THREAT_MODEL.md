@@ -57,6 +57,11 @@ that malformed input produces a *defined* failure: a `ValueError`, a
 **Residual.** Property tests explore, they do not prove. They raise the cost of a
 crash without eliminating it.
 
+**Coverage-guided fuzzing.** `tests/fuzz/fuzz_parsers.py` runs nightly under
+`atheris` against a seed corpus, millions of examples rather than hundreds. It
+found the minidump bounds bug on its first run — which is the argument for having
+it.
+
 **Where they run.** On Linux, across four Python versions. The Windows job skips
 this file: it writes a small file per example, and Defender scanning every write
 turns a 45-second suite into ten minutes. The parsers are platform-independent, so

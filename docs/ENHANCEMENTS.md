@@ -150,8 +150,8 @@ Full specification in [UI-DESIGN.md](UI-DESIGN.md). These are the build steps.
 |---|---|---|---|
 | **E61 — DONE** | **Coverage gate.** `pytest --cov` with `--cov-fail-under=80` on the pure-Python surface. | Prevents silent regressions in parsers. | S |
 | **E62 — DONE** | **Property-based PE tests.** `hypothesis` strategies that mutate a valid PE header and assert the parser raises a named error instead of crashing or looping. | The hand-written parser is the highest-risk code in the tree. | M |
-| **E63** | **Parser fuzz corpus.** Seed a small corpus for `is6_cab`, `dmp`, `unpackers`; run under `atheris` in a nightly job. | Same, for the container formats. | L |
-| **E64** | **Golden-file output tests.** Freeze one SARIF and one Markdown report and diff against them, so an output change is a visible decision. | Output stability becomes testable. | S |
+| **E63 — DONE** | **Parser fuzz corpus.** Seed a small corpus for `is6_cab`, `dmp`, `unpackers`; run under `atheris` in a nightly job. | Same, for the container formats. | L |
+| **E64 — DONE** | **Golden-file output tests.** Freeze one SARIF and one Markdown report and diff against them, so an output change is a visible decision. | Output stability becomes testable. | S |
 | **E65 — DONE** | **Dependency audit.** `pip-audit` in CI, plus a monthly `dependabot.yml` for pip, cargo, nuget and actions. **[fleet]** `TTB` already ships `dependabot.yml`. | Known-vulnerable dependencies surface automatically. | S |
 | **E66 — DONE** | **Threat model in SECURITY.md.** State the trust boundary explicitly: gentool processes untrusted binaries and installer archives, so parser robustness *is* the security posture. | Sets expectations and invites the right reports. | S |
 | **E67** | **Lint gate.** `[tool.ruff]` with line length 100 and a selected rule set; `--fix` the 209 safe findings; add ruff to CI and to `[project.optional-dependencies].lint`. | 692 findings stop being invisible. | S |

@@ -149,6 +149,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   fingerprint now includes `enabled`, `visible` and `hung`.
 
 ### Security
+- **A second parser bug found by fuzzing.** `dmp._u32` and friends called
+  `struct.unpack_from` with no bounds check, so a minidump whose stream RVA points
+  past the end raised `struct.error` out of `triage_dump` — an exception the module
+  does not document and a caller cannot act on. Reads are now bounds-checked and
+  raise `MinidumpError`, and `triage_dump` degrades to a partial report rather than
+  dying.
+
+  Found by the new fuzz harness on its first run. The crashing file is kept as
+  `tests/fuzz/corpus/dmp_bounds_crash.dmp`: a hand-built reproducer did **not**
+  reproduce it, because four separate byte mutations are needed.
 - **A decompression bomb in the InstallShield extractor is refused.** `is6_cab`
   called `zlib.decompress()` with no limit, then checked the size *after* the
   allocation. A cabinet declaring 1 KB that expands to gigabytes would take the
@@ -164,6 +174,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   what is explicitly out of scope.
 
 ### Added
+- **A fuzz corpus and a nightly coverage-guided harness (E63).**
+  `tests/fuzz/corpus/` holds eleven seeds — minidumps, InstallShield headers and a
+  real cabinet set, ZIPs, and PEs — and `tests/fuzz/fuzz_parsers.py` routes each
+  input to the right parser by its own magic bytes. `.github/workflows/fuzz.yml`
+  runs it nightly per parser and uploads any crashing input.
+
+  The corpus is part of the test suite: a test asserts every seed still reaches its
+  parser and fails cleanly, so the fuzzer never spends its budget rediscovering
+  that a seed is broken.
+- **Golden-file tests for the report renderers (E64).** One fixed fixture, frozen
+  as Markdown, SARIF and HTML in `tests/golden/`. Paths are normalised so the files
+  are machine-independent, and regeneration requires `GENTOOL_UPDATE_GOLDEN=1` so a
+  format change is always a deliberate act. A test also asserts the fixture
+  exercises at least two distinct rules, because a golden file of nothing proves
+  nothing.
 - **Help text for all 89 undocumented arguments (E68).** 89 of the 106 CLI
   arguments had no `help=` string, so `--help` printed a bare usage line and the
   generated reference showed `no help in source` for most rows. Every argument now

@@ -23,6 +23,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Total audit findings | 36 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md) |
 | Next batch | **E48 signing gate · E44 multi-arch · E46 installer completeness** |
+| CI workflows | ci.yml (8 jobs), pages.yml, release.yml, fuzz.yml (nightly) |
 
 ## The blocking defects, in one line each
 
@@ -38,7 +39,8 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | E62 — property-based parser tests | done, 11 properties |
 | E65 — Dependabot + `pip-audit` job | done |
 | E67 — lint gate | done (Phase 1) |
-| E63 — golden files · E64 — perf test | pending |
+| E63 — fuzz corpus + nightly atheris harness | done (found a bug) |
+| E64 — golden-file report tests | done |
 | E66 — threat model (found and fixed a decompression bomb) | done |
 | E68 — help text for all 89 undocumented arguments | done |
 | CI jobs | **5** (lint, test-pure ×4, gui-check, dependency-audit, windows) |

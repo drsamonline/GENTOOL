@@ -56,16 +56,36 @@ class MinidumpError(ValueError):
     """Raised when a file is not a usable minidump."""
 
 
+def _read(blob: bytes, offset: int, size: int, fmt: str) -> int:
+    """A bounds-checked fixed-width read.
+
+    ``struct.unpack_from`` raises ``struct.error`` when the offset is past the
+    end, which is not a failure this module documents and not one a caller can
+    act on. Every read in a minidump is driven by a value read from the same
+    file, so an out-of-range offset is a malformed dump, not a programming
+    error — it becomes a ``MinidumpError``.
+
+    Found by the fuzz harness: a mutated dump pointed a stream RVA 3 GB past the
+    end of a 688-byte file and the ``struct.error`` escaped ``triage_dump``.
+    """
+    if offset < 0 or size < 0 or offset + size > len(blob):
+        raise MinidumpError(
+            f"truncated minidump: {size}-byte read at offset {offset:#x} is past the "
+            f"{len(blob)}-byte file"
+        )
+    return struct.unpack_from(fmt, blob, offset)[0]
+
+
 def _u16(blob: bytes, offset: int) -> int:
-    return struct.unpack_from("<H", blob, offset)[0]
+    return _read(blob, offset, 2, "<H")
 
 
 def _u32(blob: bytes, offset: int) -> int:
-    return struct.unpack_from("<I", blob, offset)[0]
+    return _read(blob, offset, 4, "<I")
 
 
 def _u64(blob: bytes, offset: int) -> int:
-    return struct.unpack_from("<Q", blob, offset)[0]
+    return _read(blob, offset, 8, "<Q")
 
 
 class Minidump:

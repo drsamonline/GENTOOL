@@ -1666,5 +1666,82 @@ class ReleaseArtifactTests(unittest.TestCase):
         self.assertNotIn("Traceback", res.stderr)
 
 
+class FuzzCorpusTests(unittest.TestCase):
+    """E63: the seed corpus is part of the suite, not a bag of files.
+
+    A corpus that no longer parses is worse than no corpus: the nightly fuzzer
+    would spend its budget rediscovering that the seeds are broken.
+    """
+
+    CORPUS = ROOT / "tests" / "fuzz" / "corpus"
+
+    def test_corpus_exists_and_is_not_empty(self):
+        seeds = sorted(self.CORPUS.iterdir()) if self.CORPUS.is_dir() else []
+        self.assertGreaterEqual(len(seeds), 8, "fuzz corpus is missing or thin")
+        for seed in seeds:
+            with self.subTest(seed=seed.name):
+                self.assertGreater(seed.stat().st_size, 0, f"{seed.name} is empty")
+
+    def test_every_seed_is_handled_without_a_raw_exception(self):
+        """Each seed must reach its parser and either parse or fail cleanly."""
+        for seed in sorted(self.CORPUS.iterdir()):
+            with self.subTest(seed=seed.name):
+                data = seed.read_bytes()
+                if data[:4] == b"MDMP":
+                    self._check_dmp(data)
+                elif data[:4] == b"ISc(":
+                    self._check_is6(data)
+                elif data[:2] == b"MZ":
+                    self._check_pe(data)
+                # ZIP seeds are exercised by the harness; zipfile's own error
+                # surface is broader than this project's contract.
+
+    def _check_dmp(self, data):
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "s.dmp"
+            path.write_bytes(data)
+            try:
+                dmp.triage_dump(path)
+            except dmp.MinidumpError:
+                pass
+
+    def _check_is6(self, data):
+        from gentool.is6_cab import parse_is6_header
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "data1.hdr").write_bytes(data)
+            try:
+                parse_is6_header(root)
+            except ValueError:
+                pass
+
+    def _check_pe(self, data):
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "s.bin"
+            path.write_bytes(data)
+            self.assertTrue(scanner.classify_executable(path))
+
+    def test_bounds_crash_seed_raises_minidump_error(self):
+        """The exact input the fuzzer crashed on, kept as a corpus seed.
+
+        A mutated dump made the reader ask for 4 bytes 3 GB into a 688-byte file,
+        and struct.error escaped triage_dump. Hand-building a reproducer did not
+        reproduce it — four separate byte mutations are needed — so the crashing
+        file itself is the regression test.
+        """
+        seed = self.CORPUS / "dmp_bounds_crash.dmp"
+        self.assertTrue(seed.is_file(), "the crashing seed was removed from the corpus")
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "crash.dmp"
+            path.write_bytes(seed.read_bytes())
+            try:
+                report = dmp.triage_dump(path)
+            except dmp.MinidumpError:
+                return          # a defined failure is acceptable
+            # With the bounds check the reader degrades instead of dying, which is
+            # better still - but it must never raise struct.error.
+            self.assertIsInstance(report, dict)
+
 if __name__ == "__main__":
     unittest.main()
