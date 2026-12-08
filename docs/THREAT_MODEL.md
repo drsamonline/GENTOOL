@@ -57,6 +57,11 @@ that malformed input produces a *defined* failure: a `ValueError`, a
 **Residual.** Property tests explore, they do not prove. They raise the cost of a
 crash without eliminating it.
 
+**Where they run.** On Linux, across four Python versions. The Windows job skips
+this file: it writes a small file per example, and Defender scanning every write
+turns a 45-second suite into ten minutes. The parsers are platform-independent, so
+that is a cost/benefit trade rather than a coverage decision.
+
 ---
 
 ### T2 — A decompression bomb exhausts memory
