@@ -25,7 +25,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | Blocking defects | **0** — A1 fixed in Batch 1.1; A2 and A3 fixed in Batch 1.2 |
 | Total audit findings | 36 |
 | Enhancement backlog | 68 items — see [docs/ENHANCEMENTS.md](ENHANCEMENTS.md) |
-| Next batch | **E59 audit integration · E56 recipe hub** |
+| Next batch | **E56 standalone recipe hub** |
 | CI workflows | ci.yml (8 jobs), pages.yml, release.yml, fuzz.yml (nightly) |
 
 ## The blocking defects, in one line each
@@ -46,7 +46,7 @@ Before this batch the repository was **empty** — zero commits, no branches.
 | E57 — org health files | deliverable built; **needs the user to create `drsamonline/.github`** |
 | E58 — fleet skill export | done, PR drsamonline/skills#10 |
 | E60 — badge + support block generator | done, `tools/sync_readme_blocks.py` |
-| E59 — audit integration | pending |
+| E59 — fleet audit log entry | done, `tools/emit_audit_entry.py` |
 
 ## Phase 7 — assurance (in progress)
 

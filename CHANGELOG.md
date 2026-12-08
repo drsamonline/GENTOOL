@@ -174,6 +174,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   what is explicitly out of scope.
 
 ### Added
+- **Release entries in the fleet log format (E59).**
+  `tools/emit_audit_entry.py` writes an entry for `drsamonline/audit` with that
+  repository's six fixed headings, including the one that matters most: *What I
+  deliberately did not do*, because a log that only records changes hides the
+  decisions made by not changing something.
+
+  The version, the changelog section and the commit list are read from the
+  repository, so the entry cannot drift from what shipped. The test numbers are
+  captured from the run rather than invented.
 - **gentool's workflows published as three skills (E58).**
   `drsamonline/skills#10` adds `scan-a-legacy-app`,
   `extract-an-is6-installer` and `build-a-patch-spec` — the diagnosis order, the

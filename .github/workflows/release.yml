@@ -66,6 +66,23 @@ jobs:
         run: |
           python tools/build_portable_zip.py --verify-reproducible --out dist/portable/gentool-${{ github.ref_name }}-windows-x64.zip
 
+      - name: Emit the fleet audit log entry
+        # Non-blocking: a cross-repo hiccup must not fail a release that is
+        # otherwise fine. The entry is attached as an artifact either way, so it
+        # can be filed by hand with one copy-paste.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # The measured numbers are captured from the test step rather than
+          # invented here; a generator that guesses its own evidence is worse
+          # than one that reports none.
+          TESTS=$(python -m pytest tests -q 2>&1 | tail -1 || true)
+          python tools/emit_audit_entry.py --out dist/audit-entry --print \
+            --tests "${TESTS}" > /dev/null
+          echo "--- entry ---"
+          cat dist/audit-entry/log/*/*.md
+
       - name: Verify signatures
         env:
           # Set the repository variable to 1 once a signing certificate is wired
