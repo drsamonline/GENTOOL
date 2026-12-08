@@ -1,0 +1,35 @@
+{
+  "_comment": "One source for the badge row and the Support table. Rendered into README.md between markers by tools/sync_readme_blocks.py. The same file is meant to be shared across the fleet, which is why every repo-specific value lives under 'repos' rather than in the template.",
+  "style": "flat-square",
+  "palette": {
+    "version": "4C8DFF",
+    "metric": "3FB950",
+    "platform": "0078D4",
+    "language": "F7C948",
+    "licence": "BB8AF7"
+  },
+  "support": {
+    "heading": "## Support",
+    "intro": "",
+    "rows": [
+      ["UPI (India)", "`drsohilboi@ybl` — payee Dr Sohil Momin, open amount"],
+      ["GitHub Sponsors", "[github.com/sponsors/drsamonline](https://github.com/sponsors/drsamonline)"],
+      ["Ko-fi", "[ko-fi.com/matneo](https://ko-fi.com/matneo)"],
+      ["PayPal", "[paypal.me/drsohilmomin](https://paypal.me/drsohilmomin?locale.x=en_GB&country.x=IN)"],
+      ["My books", "[Amazon author store](https://www.amazon.com/stores/author/B08ZT331LY/allbooks)"],
+      ["More apps", "[drsamonline.github.io](https://drsamonline.github.io/)"],
+      ["Email", "[sohilmomin2000@gmail.com](mailto:sohilmomin2000@gmail.com)"]
+    ]
+  },
+  "repos": {
+    "GENTOOL": {
+      "badges": [
+        {"label": "version", "value": "1.4.0", "colour": "version"},
+        {"label": "commands", "value": "32", "colour": "metric"},
+        {"label": "platform", "value": "Windows 10/11", "colour": "platform"},
+        {"label": "python", "value": "3.10+", "colour": "language"},
+        {"label": "licence", "value": "PolyForm Noncommercial 1.0.0", "colour": "licence"}
+      ]
+    }
+  }
+}

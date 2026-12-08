@@ -138,9 +138,9 @@ Full specification in [UI-DESIGN.md](UI-DESIGN.md). These are the build steps.
 |---|---|---|---|
 | **E56** | **Standalone recipe hub.** Move `profiles/` to `drsamonline/gentool-profiles`, consumed by `--hub URL` with a cached local copy and a signature check. **[fleet]** mirrors how `skills` is a separate self-updating catalogue for the whole fleet. | Recipes can be contributed and updated without a gentool release. | L |
 | **E57** | **Org-level community health files.** Move `FUNDING.yml`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md` and the Support table into `drsamonline/.github` so all ~100 repos inherit them instead of each carrying a copy. **[fleet]** this is the single highest-leverage change for the whole account. | One edit updates every repository. | M |
-| **E58** | **Fleet skill export.** Publish gentool's workflows as agent-consumable skills in the `skills` repo (scan-a-legacy-app, extract-an-IS6-installer, build-a-patch-spec). **[fleet]** the `skills` repo already extracts skills from every project. | gentool's method becomes reusable by automation, not just by people. | M |
+| **E58 — DONE (PR #10)** | **Fleet skill export.** Publish gentool's workflows as agent-consumable skills in the `skills` repo (scan-a-legacy-app, extract-an-IS6-installer, build-a-patch-spec). **[fleet]** the `skills` repo already extracts skills from every project. | gentool's method becomes reusable by automation, not just by people. | M |
 | **E59** | **Audit-fleet integration.** Emit a changelog entry in the format the `audit` repo consumes, so a gentool release appears in the fleet change log automatically. **[fleet]** | The fleet's audit trail stays complete without manual work. | S |
-| **E60** | **Shared badge and sponsor block generator.** `tools/sync_readme_blocks.py` that renders the badge row and Support table from one source file. **[fleet]** the same Support table is hand-copied in `All4ONE`, `TTB`, `Sorta` and `APEX` today. | One source of truth for the block; no drift. | M |
+| **E60 — DONE** | **Shared badge and sponsor block generator.** `tools/sync_readme_blocks.py` that renders the badge row and Support table from one source file. **[fleet]** the same Support table is hand-copied in `All4ONE`, `TTB`, `Sorta` and `APEX` today. | One source of truth for the block; no drift. | M |
 
 ---
 

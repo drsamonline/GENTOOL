@@ -10,11 +10,13 @@
 
 ### Diagnose, shim, patch and repackage legacy Win32 software — without a debugger, a VM, or a support ticket.
 
-![Version](https://img.shields.io/badge/version-1.4.0-4C8DFF?style=flat-square)
-![Commands](https://img.shields.io/badge/commands-32-3FB950?style=flat-square)
-![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square)
-![Python](https://img.shields.io/badge/python-3.10%2B-F7C948?style=flat-square)
-![Licence](https://img.shields.io/badge/licence-PolyForm%20Noncommercial%201.0.0-BB8AF7?style=flat-square)
+<!-- badges:start -->
+![version](https://img.shields.io/badge/version-1.4.0-4C8DFF?style=flat-square)
+![commands](https://img.shields.io/badge/commands-32-3FB950?style=flat-square)
+![platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square)
+![python](https://img.shields.io/badge/python-3.10%2B-F7C948?style=flat-square)
+![licence](https://img.shields.io/badge/licence-PolyForm%20Noncommercial%201.0.0-BB8AF7?style=flat-square)
+<!-- badges:end -->
 
 [![CI](https://github.com/drsamonline/GENTOOL/actions/workflows/ci.yml/badge.svg)](https://github.com/drsamonline/GENTOOL/actions/workflows/ci.yml)
 
@@ -177,7 +179,7 @@ most serious being that the CLI cannot start on any non-Windows platform, and
 that `patch-pe` is not atomic. Both are scheduled for Batch 1.1 and 1.2 in the
 [plan](docs/PLAN.md). This README does not claim otherwise.
 
-<!-- support:sweep -->
+<!-- support:start -->
 ## Support
 
 | | |
@@ -189,6 +191,7 @@ that `patch-pe` is not atomic. Both are scheduled for Batch 1.1 and 1.2 in the
 | My books | [Amazon author store](https://www.amazon.com/stores/author/B08ZT331LY/allbooks) |
 | More apps | [drsamonline.github.io](https://drsamonline.github.io/) |
 | Email | [sohilmomin2000@gmail.com](mailto:sohilmomin2000@gmail.com) |
+<!-- support:end -->
 
 ## Contributing
 

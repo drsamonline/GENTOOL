@@ -174,6 +174,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   what is explicitly out of scope.
 
 ### Added
+- **gentool's workflows published as three skills (E58).**
+  `drsamonline/skills#10` adds `scan-a-legacy-app`,
+  `extract-an-is6-installer` and `build-a-patch-spec` — the diagnosis order, the
+  container-extraction guards, and the reversible-patch discipline, each with the
+  gotchas that were actually hit. Validated by that repository's own
+  `validate.py` and `check_catalog.py`.
+
+  Worth recording: the first version passed `check_catalog.py` while being
+  invisible to it, because the check only counts skill folders that contain a
+  `meta.json`. A green check on 1623/1623 that silently skipped three new skills is
+  worse than a red one.
+- **One source for the badge row and the Support table (E60).**
+  `tools/sync_readme_blocks.py` renders both from `tools/readme_blocks.json`.
+  `--check` fails when README.md disagrees, and `check_repo.py` runs it, so drift
+  fails CI.
+
+  The drift was real: GENTOOL used `4C8DFF` where All4ONE used `6d8cff`, one used
+  `licence-` and another `license-`, and the styles ranged from `flat-square` to
+  the default — all from the same table being hand-copied five times.
 - **An architecture diagram (E52).** `docs/assets/architecture.svg` is hand-authored
   — four stages with the module behind each, the cross-cutting modules every stage
   depends on, and the three surfaces. It renders in the README without a renderer

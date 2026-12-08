@@ -160,6 +160,21 @@ def _portable_block(source: str) -> str:
     return win32[start:end]
 
 
+def check_readme_blocks() -> list[str]:
+    """The badge row and Support table must match tools/readme_blocks.json."""
+    import subprocess
+
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "sync_readme_blocks.py"),
+         "--repo", "GENTOOL", "--check"],
+        capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+        return [line for line in detail if line.strip()][:3]
+    return []
+
+
 def check_command_count() -> list[str]:
     """The advertised command count must match the parser.
 
@@ -270,6 +285,7 @@ def main() -> int:
     all_errs.extend(check_documented_cli_claims())
     all_errs.extend(check_landing_mirror())
     all_errs.extend(check_command_count())
+    all_errs.extend(check_readme_blocks())
     all_errs.extend(check_forbidden_strings())
     if all_errs:
         for e in all_errs:
