@@ -149,6 +149,7 @@ Every command, argument and default is in **[docs/CLI.md](docs/CLI.md)**.
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Every real error message, and what it means |
 | [FAQ](docs/FAQ.md) | Is it a cracking tool, does it work on Linux, will it break my app |
 | [Privacy](docs/PRIVACY.md) | No network code; the one optional local log |
+| [Threat model](docs/THREAT_MODEL.md) | Assets, trust boundaries, threats and controls |
 | [Platform support](docs/PLATFORM_SUPPORT.md) | What runs where, with the 25/5 split |
 | [CLI reference](docs/CLI.md) | Every command, argument and default |
 | [Architecture](docs/ARCHITECTURE.md) | Module map and data flow |

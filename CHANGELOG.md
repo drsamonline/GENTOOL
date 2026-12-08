@@ -148,6 +148,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   and the snapshot could predate the very state being diagnosed. The
   fingerprint now includes `enabled`, `visible` and `hung`.
 
+### Security
+- **A decompression bomb in the InstallShield extractor is refused.** `is6_cab`
+  called `zlib.decompress()` with no limit, then checked the size *after* the
+  allocation. A cabinet declaring 1 KB that expands to gigabytes would take the
+  process down before the check ran. Decompression now goes through
+  `decompressobj().decompress()` with `max_length` bounded by the declared size
+  and raises `Declared size exceeded` as soon as it passes it.
+
+  Found while writing [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md). The test
+  builds a cabinet declaring 1 KB that expands to 4 MB, and fails without the cap —
+  verified by removing the cap and watching it go red.
+- **A threat model (E66).** [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) records the
+  assets, the trust boundaries, ten threats with their controls and residuals, and
+  what is explicitly out of scope.
+
 ### Added
 - **Help text for all 89 undocumented arguments (E68).** 89 of the 106 CLI
   arguments had no `help=` string, so `--help` printed a bare usage line and the

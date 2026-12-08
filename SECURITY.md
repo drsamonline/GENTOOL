@@ -9,6 +9,15 @@ Security protections built into the toolkit:
 - **Atomic / backed-up file writes**: INI sanitization and binary PE patching create backups by default before modifying target files, and support `--dry-run` previewing and `--restore`.
 - **Clean-room PE/IAT hooking**: `wincompat32.dll` modifies only in-memory Import Address Table slots inside the launched child process and writes no persistent hooks or kernel drivers.
 
+## Threat model
+
+The assets, trust boundaries, threats and their controls are documented in
+[docs/THREAT_MODEL.md](docs/THREAT_MODEL.md). Read that before reporting: it says
+which classes of bug are security bugs here, and which are out of scope.
+
+A crash, a hang, a path escape or a non-atomic write on malformed input **is** a
+security bug in this project.
+
 ## Supported Versions
 
 Only the latest `1.x` release line on `main` receives fixes.

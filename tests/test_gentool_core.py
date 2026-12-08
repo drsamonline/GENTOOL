@@ -128,8 +128,13 @@ def _build_synthetic_pe32_with_dialog(path: pathlib.Path) -> pathlib.Path:
     return path
 
 
-def _build_synthetic_is6_disk1(disk1_dir: pathlib.Path, files: dict[str, bytes]) -> None:
-    """Create a valid InstallShield 6 ISc( data1.hdr + data1.cab test set."""
+def _build_synthetic_is6_disk1(disk1_dir: pathlib.Path, files: dict[str, bytes],
+                                declared_sizes: dict[str, int] | None = None) -> None:
+    """Create a valid InstallShield 6 ISc( data1.hdr + data1.cab test set.
+
+    ``declared_sizes`` overrides the expanded size recorded in the header, so a
+    test can build a cabinet that lies about how far it expands.
+    """
     disk1_dir.mkdir(parents=True, exist_ok=True)
     cab_data = bytearray()
 
@@ -158,7 +163,8 @@ def _build_synthetic_is6_disk1(disk1_dir: pathlib.Path, files: dict[str, bytes])
         cab_data.extend(chunk)
 
         rec = bytearray(0x57)
-        struct.pack_into("<HQQQ", rec, 0, 0x04, len(raw_bytes), len(chunk), data_off)
+        declared = (declared_sizes or {}).get(rel, len(raw_bytes))
+        struct.pack_into("<HQQQ", rec, 0, 0x04, declared, len(chunk), data_off)
         rec[0x1A : 0x2A] = hashlib.md5(raw_bytes).digest()
         struct.pack_into("<IH", rec, 0x3A, name_off, dir_idx_map[dn])
         rec[0x55] = 1  # volume data1.cab
@@ -198,7 +204,8 @@ def _build_synthetic_is6_disk1(disk1_dir: pathlib.Path, files: dict[str, bytes])
         cab_data.extend(chunk)
 
         rec = bytearray(0x57)
-        struct.pack_into("<HQQQ", rec, 0, 0x04, len(raw_bytes), len(chunk), data_off)
+        declared = (declared_sizes or {}).get(rel, len(raw_bytes))
+        struct.pack_into("<HQQQ", rec, 0, 0x04, declared, len(chunk), data_off)
         rec[0x1A : 0x2A] = hashlib.md5(raw_bytes).digest()
         struct.pack_into("<IH", rec, 0x3A, name_off, dir_idx_map[dn])
         rec[0x55] = 1
@@ -284,6 +291,25 @@ class GentoolCoreTests(unittest.TestCase):
             restored = pe_patcher.restore_backup(tdir)
             self.assertEqual(restored, ["target.dll"])
             self.assertEqual(hashlib.sha256(dll.read_bytes()).hexdigest(), orig_sha)
+
+    def test_03b_is6_decompression_bomb_is_refused(self):
+        """A cabinet that expands past its declared size must be refused.
+
+        The size check runs after decompression, so without a cap a few KB of
+        deflate data could allocate gigabytes first. The cap is the guard; this
+        proves it fires rather than trusting the comment.
+        """
+        with tempfile.TemporaryDirectory() as td:
+            disk1 = pathlib.Path(td) / "Disk1"
+            _build_synthetic_is6_disk1(
+                disk1,
+                {"bomb/big.bin": b"\x00" * (4 * 1024 * 1024)},
+                declared_sizes={"bomb/big.bin": 1024},
+            )
+            with self.assertRaises(ValueError) as caught:
+                is6_cab.extract_is6_cab(disk1, pathlib.Path(td) / "out", dry_run=True)
+            message = str(caught.exception).lower()
+            self.assertIn("declared size exceeded", message)
 
     def test_03_is6_cab_list_extract_and_zipslip_guard(self):
         with tempfile.TemporaryDirectory() as td:

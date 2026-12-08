@@ -124,12 +124,26 @@ def iter_is6_files(disk1_dir: pathlib.Path) -> Iterator[Tuple[CabEntry, bytes]]:
             if ent.flags & 0x04:
                 pos = 0
                 out = bytearray()
+                # Cap every decompress at the size the header declares. Without
+                # this, a hostile cabinet could ship a few KB of compressed data
+                # that expands to gigabytes and takes the process down before the
+                # size check below ever runs — the check happens after the
+                # allocation, which is too late.
+                limit = ent.expanded_size
                 while pos + 2 <= len(raw):
                     clen = struct.unpack_from("<H", raw, pos)[0]
                     pos += 2
                     if clen == 0 or pos + clen > len(raw):
                         break
-                    out += zlib.decompress(raw[pos : pos + clen], -15)
+                    chunk = zlib.decompressobj(-15).decompress(
+                        raw[pos : pos + clen], limit - len(out) + 1
+                    )
+                    out += chunk
+                    if len(out) > limit:
+                        raise ValueError(
+                            f"Declared size exceeded for {ent.rel_path}: the cabinet "
+                            f"expands past its stated {limit} bytes"
+                        )
                     pos += clen
                 data = bytes(out)
             else:

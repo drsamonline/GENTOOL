@@ -153,7 +153,7 @@ Full specification in [UI-DESIGN.md](UI-DESIGN.md). These are the build steps.
 | **E63** | **Parser fuzz corpus.** Seed a small corpus for `is6_cab`, `dmp`, `unpackers`; run under `atheris` in a nightly job. | Same, for the container formats. | L |
 | **E64** | **Golden-file output tests.** Freeze one SARIF and one Markdown report and diff against them, so an output change is a visible decision. | Output stability becomes testable. | S |
 | **E65 — DONE** | **Dependency audit.** `pip-audit` in CI, plus a monthly `dependabot.yml` for pip, cargo, nuget and actions. **[fleet]** `TTB` already ships `dependabot.yml`. | Known-vulnerable dependencies surface automatically. | S |
-| **E66** | **Threat model in SECURITY.md.** State the trust boundary explicitly: gentool processes untrusted binaries and installer archives, so parser robustness *is* the security posture. | Sets expectations and invites the right reports. | S |
+| **E66 — DONE** | **Threat model in SECURITY.md.** State the trust boundary explicitly: gentool processes untrusted binaries and installer archives, so parser robustness *is* the security posture. | Sets expectations and invites the right reports. | S |
 | **E67** | **Lint gate.** `[tool.ruff]` with line length 100 and a selected rule set; `--fix` the 209 safe findings; add ruff to CI and to `[project.optional-dependencies].lint`. | 692 findings stop being invisible. | S |
 | **E68 — DONE** | **Argument help coverage.** 85 of the 106 CLI arguments in `gentool_cli.py` carry no `help=` string, so `--help` and [CLI.md](CLI.md) show a bare name. Write help for all of them, and add a `check_repo.py` rule that fails when a new argument ships without one. | `--help` becomes usable; the CLI reference stops being half empty. | M |
 
