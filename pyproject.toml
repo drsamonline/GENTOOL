@@ -67,7 +67,7 @@ lint = [
 ]
 
 [project.scripts]
-gentool = "gentool_cli:main"
+gentool = "gentool_cli:cli"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from gentool import __version__
+from gentool._win32 import IS_WINDOWS, PORTABLE_COMMANDS, WINDOWS_ONLY_COMMANDS
 from gentool.config import ConfigError
 from gentool.cave_builder import (
     build_pic_stub,
@@ -324,6 +325,21 @@ def main() -> int:
     args = parser.parse_args()
     repo_root = pathlib.Path(__file__).resolve().parent.parent
 
+    # Off Windows, a Windows-only command used to fail somewhere deep with a traceback
+    # (verify-ui) or, worse, with a misleading one (trace-ui reported "Permission denied"
+    # because it tried to open a PE as a process). Say what is actually true, and use exit
+    # code 3 so a script can tell "needs Windows" from "found a problem" (1) and "bad
+    # usage" (2).
+    if not IS_WINDOWS and args.cmd in WINDOWS_ONLY_COMMANDS:
+        print(
+            f"[ERR] {args.cmd} requires Windows; this process is running on {sys.platform}. "
+            "Portable commands that need no Windows API: "
+            + ", ".join(PORTABLE_COMMANDS)
+            + ".",
+            file=sys.stderr,
+        )
+        return 3
+
     if args.cmd == "scan":
         fmt = args.format or ("json" if args.json else "text")
         try:
@@ -410,7 +426,14 @@ def main() -> int:
         return 0
 
     if args.cmd == "is6-list":
-        entries = parse_is6_header(args.disk1_dir)
+        # A folder that is not an InstallShield 6 disk1 is user error, not a crash: the
+        # parser raises FileNotFoundError for a missing data1.hdr and it used to escape as
+        # a traceback all the way out of main().
+        try:
+            entries = parse_is6_header(args.disk1_dir)
+        except FileNotFoundError as exc:
+            print(f"[ERR] {exc}", file=sys.stderr)
+            return 2
         for e in entries:
             print(f"vol={e.volume_id} {e.expanded_size:10d} {e.rel_path}")
         print(f"Total: {len(entries)} files")
@@ -418,10 +441,14 @@ def main() -> int:
 
     if args.cmd == "is6-extract":
         dry = args.dry_run or not args.apply
-        res = extract_is6_cab(
-            args.disk1_dir, args.out,
-            backup_overwritten=args.backup, dry_run=dry,
-        )
+        try:
+            res = extract_is6_cab(
+                args.disk1_dir, args.out,
+                backup_overwritten=args.backup, dry_run=dry,
+            )
+        except FileNotFoundError as exc:
+            print(f"[ERR] {exc}", file=sys.stderr)
+            return 2
         print(json.dumps(res, indent=2))
         if not args.dry_run and not args.apply:
             print(
@@ -866,5 +893,22 @@ def main() -> int:
     return 1
 
 
+def cli() -> int:
+    """The entry point, with an error boundary main() never had.
+
+    Every subcommand parses untrusted files. When one of them raised ValueError or
+    FileNotFoundError - `inspect-pe /etc/hostname` did exactly that - the traceback escaped
+    all the way out and a user saw a Python stack instead of one sentence. The specific
+    handlers inside main() stay (they are more precise); this is the net under them.
+
+    Exit codes: 0 ok, 1 a real finding, 2 bad input or usage, 3 needs Windows.
+    """
+    try:
+        return main()
+    except (ValueError, FileNotFoundError, OSError, RuntimeError) as exc:
+        print(f"[ERR] {exc}", file=sys.stderr)
+        return 2
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(cli())

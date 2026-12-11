@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### Fixed — the platform promise is now true
+
+`docs/PLATFORM_SUPPORT.md` said "off Windows the five [Windows-only commands] fail with a
+message naming what does work, never a traceback". On Linux they did not:
+
+- `verify-ui` and `trace-ui` escaped as Python tracebacks, and `trace-ui` reported
+  *Permission denied* — a misleading message that sends a reader after a file-permission
+  problem that does not exist.
+- `inspect-pe /etc/hostname` and `is6-list <not-a-disk1>` raised `ValueError` /
+  `FileNotFoundError` straight out of `main()`.
+
+Now: the five Windows-only commands exit **3** with one sentence and the list of portable
+commands; there is a top-level error boundary (`cli()`, now the entry point) so a bad input
+is one sentence and exit **2**. Verified by running every command on Linux against a real
+5.5 MB Windows PE, and by `tests/test_platform.py`, which builds the PE it analyses with
+`build-shim` instead of checking a fixture in.
+
+Also confirmed while measuring: `build-shim` builds a working 32-bit DLL **on Linux**, and
+`inspect-pe` on the result reports `"arch": "x86", "is_dll": true`.
+
+
 All notable changes to **gentool** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).

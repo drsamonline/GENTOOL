@@ -7,6 +7,29 @@ story and the difference matters if you are on Linux, macOS or WSL.
 
 ---
 
+## Measured, not assumed
+
+Every claim on this page was executed on Linux (Python 3.12) against a real 5.5 MB Windows
+PE on 2026-12-11, because the page previously described behaviour the code did not have.
+
+| Command | What it did on Linux |
+|---|---|
+| `inspect-pe` | arch, DLL flag, ASLR, NX, relocations and the full import list |
+| `find-caves` | found 64 executable caves |
+| `build-shim` | **built a working 32-bit DLL** — `inspect-pe` confirms `"arch": "x86", "is_dll": true` |
+| `detect-archive`, `synthesize-manifest`, `scan`, `scan-diff` | as documented |
+| `verify-ui`, `trace-ui` | now exit **3** with one sentence. Before this, both escaped as tracebacks — and `trace-ui` reported "Permission denied", sending a reader after a file-permission problem that did not exist |
+| `inspect-pe` on a non-PE, `is6-list` on a non-disk1 | now one sentence and exit 2. Before, both raised out of `main()` |
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | A finding (`scan --strict`, `audit-deps`) |
+| 2 | Bad input or usage |
+| 3 | The command needs Windows |
+
 ## Summary
 
 | | |

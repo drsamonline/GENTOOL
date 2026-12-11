@@ -42,8 +42,10 @@ on a build server.
 | Requires Windows (5) | `verify-ui`, `trace-ui`, `create-shim-shortcut`, `build-installer`, `build-patcher` |
 | Desktop GUI | Windows only, native Win32 |
 
-Off Windows the five fail with a message naming what does work, never a
-traceback. Full matrix: **[docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md)**.
+Off Windows the five exit **3** with a message naming what does work — verified on Linux
+against a real 5.5 MB PE, not assumed. The surprising one: `build-shim` **builds a working
+32-bit DLL on Linux**, so a CI runner can produce the shim a Windows machine deploys.
+Full matrix, measured command by command: **[docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md)**.
 
 ## How it fits together
 

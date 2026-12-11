@@ -535,8 +535,15 @@ class PackagingConfigTests(unittest.TestCase):
             cfg.write_text('{"app_name":"X"}', encoding="utf-8")
             res = _run_cli("build-installer", "--config", str(cfg),
                            "--out", str(pathlib.Path(td) / "Setup.exe"))
-            self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
-            self.assertIn("missing required key", res.stderr)
+            # Off Windows the platform guard answers first (exit 3) - it would be worse to
+            # validate a config for a build that cannot start. Either way the contract this
+            # test exists for holds: one sentence, no traceback.
+            if sys.platform == "win32":
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertIn("missing required key", res.stderr)
+            else:
+                self.assertEqual(res.returncode, 3, res.stdout + res.stderr)
+                self.assertIn("requires Windows", res.stderr)
             self.assertNotIn("Traceback", res.stderr)
 
 
