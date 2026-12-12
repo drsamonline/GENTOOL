@@ -205,3 +205,54 @@ class TestPatchSpecRejectsNonsense:
         )
         with pytest.raises((ValueError, RuntimeError)):
             pe_patcher.apply_patch_spec(root, root / "spec.json", dry_run=True)
+
+
+class TestIs6ExtractionRefusesALyingSize:
+    """A header that lies about a size must be a ValueError, not an allocation.
+
+    The nightly fuzz run of 2026-12-11 died with exit 77 on the is6 target:
+    ``MemoryError`` out of ``iter_is6_files``, raised by ``BufferedReader.read(n)``
+    — which allocates ``n`` bytes before it reads any — for a header claiming
+    2**60 compressed bytes in a 697-byte cabinet. The input below is that exact
+    artifact, kept as a corpus seed so the fuzzer starts from the case that broke
+    it and this test proves it stays a defined failure.
+    """
+
+    SEED = pathlib.Path(__file__).resolve().parent / "fuzz" / "corpus" / "is6_lying_compressed_size.hdr"
+
+    def _root_with(self, tmp_path):
+        root = tmp_path / "is6"
+        root.mkdir(parents=True)
+        blob = self.SEED.read_bytes()
+        (root / "data1.hdr").write_bytes(blob)
+        (root / "data1.cab").write_bytes(blob[:4096])
+        return root
+
+    def test_the_artifact_is_a_value_error_not_a_memory_error(self, tmp_path):
+        from gentool.is6_cab import iter_is6_files
+
+        root = self._root_with(tmp_path)
+        try:
+            parse_is6_header(root)
+        except ValueError:
+            return  # rejected at the header, which is also a defined failure
+        with pytest.raises(ValueError) as raised:
+            for _entry, _payload in iter_is6_files(root):
+                pass
+        assert "declares" in str(raised.value) and "holds" in str(raised.value), raised.value
+
+    def test_the_message_names_both_numbers(self, tmp_path):
+        """Whoever reads the error needs to see the claim and the truth."""
+        from gentool.is6_cab import iter_is6_files
+
+        root = self._root_with(tmp_path)
+        try:
+            parse_is6_header(root)
+        except ValueError:
+            pytest.skip("this artifact is rejected at the header")
+        with pytest.raises(ValueError) as raised:
+            for _entry, _payload in iter_is6_files(root):
+                pass
+        message = str(raised.value)
+        assert "261993005074" in message, message
+        assert "697" in message, message

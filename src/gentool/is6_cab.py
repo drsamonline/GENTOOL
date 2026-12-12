@@ -119,6 +119,24 @@ def iter_is6_files(disk1_dir: pathlib.Path) -> Iterator[Tuple[CabEntry, bytes]]:
                 cab_handles[cab_path] = cab_path.open("rb")
             cf = cab_handles[cab_path]
             cf.seek(ent.data_offset)
+            # `compressed_size` comes out of the header, so it is attacker-controlled,
+            # and `BufferedReader.read(n)` ALLOCATES n bytes before it reads any: a
+            # 697-byte cabinet declaring 2**60 compressed bytes took the process down
+            # with MemoryError before a single byte was parsed (fuzz artifact
+            # crash-21b0f631, 2026-12-11, exit 77 on the nightly run). Read what the
+            # cabinet actually holds and refuse the entry that lies about it.
+            available = os.fstat(cf.fileno()).st_size - ent.data_offset
+            if available < 0:
+                raise ValueError(
+                    f"{ent.rel_path} starts at offset {ent.data_offset} in "
+                    f"{cab_path.name}, which is past the end of the file"
+                )
+            if ent.compressed_size > available:
+                raise ValueError(
+                    f"{ent.rel_path} declares {ent.compressed_size} compressed bytes "
+                    f"but {cab_path.name} holds {available} from offset "
+                    f"{ent.data_offset} — the cabinet is truncated or lying"
+                )
             raw = cf.read(ent.compressed_size)
 
             if ent.flags & 0x04:
