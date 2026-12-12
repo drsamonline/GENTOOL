@@ -1,3 +1,5 @@
 # Findings at the introduction of this gate. Lower it when you fix something;
 # never raise it to get a green run.
-367
+# 367 -> 359 on 2026-12-12: the import block and the typing generics in
+# src/gentool/is6_cab.py were rewritten by `ruff check --fix`.
+359

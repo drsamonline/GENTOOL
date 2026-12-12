@@ -27,8 +27,38 @@ jobs:
           # tools/gen_cli_docs.py imports gentool_cli, which imports pefile.
           pip install -e .
 
-      - name: Lint
-        run: ruff check src tools tests
+      # A RATCHET, NOT A CLEAN SLATE. `ruff.toml` has documented this gate as a
+      # ratchet since it was added ("the workflow fails only when the count GROWS"),
+      # and `.ruff-baseline` holds the number, but the step here was a bare
+      # `ruff check` - which can never pass while 359 findings are on the tree, so
+      # the lint job was red on every push from 2026-12-11T10:41Z on. This makes the
+      # workflow do what the file says it does.
+      - name: Lint (ratchet against .ruff-baseline)
+        run: |
+          set -eu
+          set +e
+          ruff check src tools tests --statistics --no-cache > stats.txt 2>&1
+          set -e
+          total="$(grep -oE 'Found [0-9]+ error' stats.txt | grep -oE '[0-9]+' | head -1)"
+          if [ -z "${total:-}" ]; then
+            if grep -q "All checks passed" stats.txt; then
+              total=0
+            else
+              echo "::error::ruff produced no count, so this gate cannot tell pass from fail."
+              head -40 stats.txt
+              exit 1
+            fi
+          fi
+          base="$(grep -oE '^[0-9]+' .ruff-baseline | head -1)"
+          echo "ruff findings: $total, baseline: $base"
+          if [ "$total" -gt "$base" ]; then
+            echo "::error::ruff findings grew from $base to $total. Fix them; never raise the baseline to get green."
+            head -40 stats.txt
+            exit 1
+          fi
+          if [ "$total" -lt "$base" ]; then
+            echo "::notice::findings fell to $total - lower .ruff-baseline to keep the ratchet tight."
+          fi
 
       - name: Generated docs are current
         run: |

@@ -7,8 +7,9 @@ import shutil
 import struct
 import time
 import zlib
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Dict, Iterator, List, Tuple
+
 from .fsutil import atomic_write, make_writable
 
 
@@ -43,7 +44,7 @@ def _read_cstr(buf: bytes, off: int) -> str:
     return buf[off:end].decode("latin-1") if end != -1 else ""
 
 
-def parse_is6_header(disk1_dir: pathlib.Path) -> List[CabEntry]:
+def parse_is6_header(disk1_dir: pathlib.Path) -> list[CabEntry]:
     """Parse data1.hdr (or embedded ISc( header in data1.cab) and return all file descriptors."""
     hdr_path = disk1_dir / "data1.hdr"
     if not hdr_path.is_file():
@@ -81,7 +82,7 @@ def parse_is6_header(disk1_dir: pathlib.Path) -> List[CabEntry]:
     ]
     base = ft_off + dir_size
 
-    entries: List[CabEntry] = []
+    entries: list[CabEntry] = []
     _need(hdr, base, file_count * 0x57, "the file descriptor table", hdr_path)
     for i in range(file_count):
         off = base + i * 0x57
@@ -108,10 +109,10 @@ def parse_is6_header(disk1_dir: pathlib.Path) -> List[CabEntry]:
     return entries
 
 
-def iter_is6_files(disk1_dir: pathlib.Path) -> Iterator[Tuple[CabEntry, bytes]]:
+def iter_is6_files(disk1_dir: pathlib.Path) -> Iterator[tuple[CabEntry, bytes]]:
     """Decompress and MD5-verify every entry from data*.cab in disk1_dir."""
     entries = parse_is6_header(disk1_dir)
-    cab_handles: Dict[pathlib.Path, object] = {}
+    cab_handles: dict[pathlib.Path, object] = {}
     try:
         for ent in entries:
             cab_path = disk1_dir / f"data{ent.volume_id}.cab"
@@ -182,10 +183,10 @@ def iter_is6_files(disk1_dir: pathlib.Path) -> Iterator[Tuple[CabEntry, bytes]]:
 def extract_is6_cab(
     disk1_dir: pathlib.Path,
     out_dir: pathlib.Path,
-    preserve_existing_prefixes: Tuple[str, ...] = (),
+    preserve_existing_prefixes: tuple[str, ...] = (),
     backup_overwritten: bool = False,
     dry_run: bool = False,
-) -> Dict[str, int]:
+) -> dict[str, int]:
     """Extract all verified files from an InstallShield 6 CAB directory.
 
     ``dry_run`` verifies every entry — decompressing and checking its MD5 — but
