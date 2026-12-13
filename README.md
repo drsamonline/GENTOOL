@@ -4,7 +4,7 @@
 
 <!-- visual:start -->
 <p align="center">
-  <img src="assets/readme/card.svg" alt="GENTOOL — Diagnose, shim, patch and repackage legacy Win32 software — without a debugger, a VM, or a support ticket." width="100%">
+  <img src="assets/readme/card.svg" alt="GENTOOL: Diagnose, shim, patch and repackage legacy Win32 software - without a debugger, a VM, or a support ticket." width="100%">
 </p>
 <!-- visual:end -->
 
