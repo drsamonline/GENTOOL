@@ -109,6 +109,27 @@ def parse_is6_header(disk1_dir: pathlib.Path) -> list[CabEntry]:
     return entries
 
 
+def _inflate_block(raw: bytes, limit: int, rel_path: str) -> bytes:
+    """Inflate one compressed block, and keep this module's error contract.
+
+    Every other rejection in this file is a `ValueError` ("a malformed file must
+    produce a defined failure", which `tests/test_properties.py` asserts without
+    coverage guidance). `zlib.error` is neither a `ValueError` nor an `OSError`,
+    so a corrupt deflate stream escaped the contract and everything that relies
+    on it: the nightly fuzz run on 2026-12-14T19:23Z fed `iter_is6_files` a
+    stream that answered "invalid stored block lengths", and the harness — whose
+    except clause names `ValueError` and `OSError` — died with exit 77 instead of
+    recording a defined failure. `limit` is the remaining declared size plus one,
+    so the caller can still tell "expanded too far" from "corrupt".
+    """
+    try:
+        return zlib.decompressobj(-15).decompress(raw, limit)
+    except zlib.error as exc:
+        raise ValueError(
+            f"Corrupt compressed block for {rel_path}: {exc}"
+        ) from exc
+
+
 def iter_is6_files(disk1_dir: pathlib.Path) -> Iterator[tuple[CabEntry, bytes]]:
     """Decompress and MD5-verify every entry from data*.cab in disk1_dir."""
     entries = parse_is6_header(disk1_dir)
@@ -154,8 +175,8 @@ def iter_is6_files(disk1_dir: pathlib.Path) -> Iterator[tuple[CabEntry, bytes]]:
                     pos += 2
                     if clen == 0 or pos + clen > len(raw):
                         break
-                    chunk = zlib.decompressobj(-15).decompress(
-                        raw[pos : pos + clen], limit - len(out) + 1
+                    chunk = _inflate_block(
+                        raw[pos : pos + clen], limit - len(out) + 1, ent.rel_path
                     )
                     out += chunk
                     if len(out) > limit:

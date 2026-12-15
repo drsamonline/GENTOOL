@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Fixed — a corrupt cabinet is a ValueError, not a crash
+
+The nightly fuzz job has been red since 2026-12-14T19:23Z with `libFuzzer: fuzz target
+exited` (exit 77). It was not the fuzzer: `iter_is6_files` decompresses InstallShield
+blocks with `zlib.decompressobj`, and a corrupt deflate stream raises `zlib.error`,
+which is neither a `ValueError` nor an `OSError`. Every other rejection in
+`is6_cab.py` is a `ValueError` — the contract `tests/test_properties.py` states as
+"a malformed file must produce a *defined* failure" — so this one exception escaped
+the contract and escaped the harness's `except (ValueError, OSError)`.
+
+Now the inflate is `_inflate_block()`, which raises `ValueError("Corrupt compressed
+block for <entry>: ...")`. `tests/test_gentool_core.py::test_03c` builds the exact
+stored-block corruption zlib calls "invalid stored block lengths" and asserts the
+message; removing the wrapper makes that test fail with the raw `zlib.error`, which is
+how the fix was checked.
+
 ### Fixed — the platform promise is now true
 
 `docs/PLATFORM_SUPPORT.md` said "off Windows the five [Windows-only commands] fail with a

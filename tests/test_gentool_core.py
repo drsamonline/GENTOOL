@@ -311,6 +311,37 @@ class GentoolCoreTests(unittest.TestCase):
             message = str(caught.exception).lower()
             self.assertIn("declared size exceeded", message)
 
+    def test_03c_is6_corrupt_compressed_block_is_a_defined_failure(self):
+        """A corrupt deflate stream must be a ValueError, not a zlib.error.
+
+        The nightly fuzz run on 2026-12-14T19:23Z fed ``iter_is6_files`` a stream
+        that made zlib answer "invalid stored block lengths". ``zlib.error`` is
+        neither a ``ValueError`` nor an ``OSError``, so it escaped this module's
+        contract, escaped the fuzz harness's ``except (ValueError, OSError)`` and
+        killed the job with exit 77: a crash where the fuzzer exists to demand a
+        defined failure. The corrupt block is built here rather than fuzzed, so
+        the case is deterministic and runs in the ordinary suite.
+        """
+        with tempfile.TemporaryDirectory() as td:
+            disk1 = pathlib.Path(td) / "Disk1"
+            _build_synthetic_is6_disk1(
+                disk1, {"corrupt/payload.bin": bytes(range(256)) * 64}
+            )
+            entries = is6_cab.parse_is6_header(disk1)
+            cab = disk1 / "data1.cab"
+            blob = bytearray(cab.read_bytes())
+            # Overwrite the first compressed block with a STORED block whose NLEN
+            # is not the one's complement of its LEN - the exact shape zlib calls
+            # "invalid stored block lengths". The 2-byte chunk length in front of
+            # it is left alone, so the parser reaches the decompressor.
+            off = entries[0].data_offset + 2
+            blob[off : off + 5] = b"\x01\x05\x00\x34\x12"
+            cab.write_bytes(bytes(blob))
+            with self.assertRaises(ValueError) as caught:
+                for _entry, _payload in is6_cab.iter_is6_files(disk1):
+                    pass
+            self.assertIn("corrupt compressed block", str(caught.exception).lower())
+
     def test_03_is6_cab_list_extract_and_zipslip_guard(self):
         with tempfile.TemporaryDirectory() as td:
             td_p = pathlib.Path(td)
