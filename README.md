@@ -1,3 +1,12 @@
+
+> **Not part of the Windows-care consolidation, 2026-12-19.** The fleet's Windows *care* is one
+> engine, [`trestle`](https://github.com/drsamonline/trestle), and the overlap was mapped command
+> by command in
+> [`trestle/docs/WINDOWS-ENGINE.md`](https://github.com/drsamonline/trestle/blob/main/docs/WINDOWS-ENGINE.md).
+> **GENTOOL overlaps it on nothing**: this tool applies profiles and recipes to an application
+> directory and patches binaries, which is not Windows care. Folding it in would put an installer
+> patcher inside a system tweaker. It stays separate on purpose.
+
 <div align="center">
 
 # gentool
