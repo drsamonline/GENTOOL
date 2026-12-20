@@ -211,6 +211,16 @@ Issues and compatibility reports are the most useful contribution — the
 template asks for the four things needed to reproduce a legacy failure. See
 [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
+## Tests
+
+```
+python3 -m pytest tests -q
+207 passed, 18 skipped
+```
+
+The two optional dependencies the suite needs are `pefile` and `hypothesis`; without them pytest
+stops at collection rather than reporting a count.
+
 ## Licence
 
 [PolyForm Noncommercial 1.0.0](LICENSE) — free for personal, research,
