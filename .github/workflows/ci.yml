@@ -192,8 +192,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Install the package, which the suite imports
-        run: python3 -m pip install --quiet -e .
+      # `claims` runs the suite the README states a count for (`python3 -m pytest
+      # tests -q`), so this job needs the same dev extra the `test-pure` jobs
+      # install. With `-e .` alone pytest is absent, the runner exits 1 with
+      # "No module named pytest", and gate-kit reports it as the repository's
+      # fault — "the suite the README describes does not pass" and "printed no
+      # N passed line" — while all four `test-pure` jobs were green on the same
+      # commit. The check could not run; it was not failing.
+      - name: Install the package and its dev extra, which the suite needs
+        run: python3 -m pip install --quiet -e ".[dev]"
       - name: The five checks, pinned to gate-kit's canonical commit
         run: |
           git clone --quiet https://github.com/drsamonline/gate-kit /tmp/gate-kit
