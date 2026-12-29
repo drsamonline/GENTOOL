@@ -192,8 +192,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Install the package, which the suite imports
-        run: python3 -m pip install --quiet -e .
+      # The same extras the test job above installs. Without `dev` pytest stops at collection on a
+      # missing pefile or hypothesis, and capstone is a dev extra too: it is one assertion.
+      - name: Install the package and the dev extras, which the suite imports
+        run: python3 -m pip install --quiet -e ".[dev]"
       - name: The five checks, pinned to gate-kit's canonical commit
         run: |
           git clone --quiet https://github.com/drsamonline/gate-kit /tmp/gate-kit

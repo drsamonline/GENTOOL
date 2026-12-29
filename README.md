@@ -218,6 +218,10 @@ python3 -m pytest tests -q
 207 passed, 18 skipped
 ```
 
+**208 passed, 17 skipped with the `dev` extras installed** (`pip install -e ".[dev]"`), which is what the
+CI test job installs: one more assertion runs when `capstone` is present, and `capstone` is one of the dev
+extras.
+
 The two optional dependencies the suite needs are `pefile` and `hypothesis`; without them pytest
 stops at collection rather than reporting a count.
 
